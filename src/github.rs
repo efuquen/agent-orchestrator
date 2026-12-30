@@ -3,6 +3,13 @@ use crate::{
     state::{PrState, Snapshot},
 };
 
+/// Preserve the resource kind so adapters can route failed work without a lookup.
+#[derive(Debug, PartialEq, Eq)]
+pub enum EscalationTarget {
+    Issue(u64),
+    PullRequest(u64),
+}
+
 #[derive(Debug)]
 pub enum Change {
     Merge(u64),
@@ -13,7 +20,7 @@ pub enum Change {
     },
     PushRevision(u64),
     OpenPullRequest(u64),
-    Escalate(u64),
+    Escalate(EscalationTarget),
 }
 
 #[allow(async_fn_in_trait)]

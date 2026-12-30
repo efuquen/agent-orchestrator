@@ -170,7 +170,7 @@ async fn rejects_contradictions_and_caps_revisions() {
                 next: PrState::NeedsHuman,
                 ..
             },
-            Change::Escalate(2)
+            Change::Escalate(EscalationTarget::PullRequest(2))
         ]
     ));
 }
@@ -208,5 +208,82 @@ async fn command_retries_are_bounded() {
         .unwrap();
     assert_eq!(start.elapsed(), Duration::from_secs(7));
     assert!(reviewer.0.is_empty());
-    assert!(matches!(gh.writes.as_slice(), [Change::Escalate(2)]));
+    assert!(matches!(
+        gh.writes.as_slice(),
+        [Change::Escalate(EscalationTarget::PullRequest(2))]
+    ));
+}
+
+#[tokio::test]
+async fn approval_with_blockers_retries_once_then_escalates() {
+    let mut gh = MockGh::default();
+    gh.snapshots.push_back(review_queue(0));
+    let mut reviewer = Reviews::default();
+    for _ in 0..2 {
+        let mut output = approval();
+        output.blockers.push(ReviewBlocker {
+            file: "lib.rs".into(),
+            line: 1,
+            comment: "broken".into(),
+        });
+        reviewer.0.push_back(Ok(output));
+    }
+    Policy::default()
+        .tick(&mut gh, &mut reviewer, &mut Worker::default())
+        .await
+        .unwrap();
+    assert!(reviewer.0.is_empty());
+    assert!(matches!(
+        gh.writes.as_slice(),
+        [Change::Escalate(EscalationTarget::PullRequest(2))]
+    ));
+}
+
+struct FailingWorker;
+impl Implementer for FailingWorker {
+    async fn implement(&mut self, _: u64) -> Result<(), HarnessError> {
+        Err(HarnessError::CommandFailed {
+            code: Some(1),
+            stderr: "failed".into(),
+        })
+    }
+
+    async fn revise(&mut self, _: u64) -> Result<(), HarnessError> {
+        Err(HarnessError::CommandFailed {
+            code: Some(1),
+            stderr: "failed".into(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn escalation_preserves_the_worker_target() {
+    let mut gh = MockGh::default();
+    gh.snapshots.extend([
+        Snapshot {
+            issues: vec![(7, IssueState::Ready)],
+            ..Snapshot::default()
+        },
+        Snapshot {
+            prs: vec![pr(7, PrState::NeedsRevision, true)],
+            ..Snapshot::default()
+        },
+    ]);
+    let policy = Policy {
+        max_retries: 0,
+        ..Policy::default()
+    };
+    for _ in 0..2 {
+        policy
+            .tick(&mut gh, &mut Reviews::default(), &mut FailingWorker)
+            .await
+            .unwrap();
+    }
+    assert!(matches!(
+        gh.writes.as_slice(),
+        [
+            Change::Escalate(EscalationTarget::Issue(7)),
+            Change::Escalate(EscalationTarget::PullRequest(7))
+        ]
+    ));
 }

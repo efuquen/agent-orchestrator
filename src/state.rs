@@ -1,5 +1,5 @@
 use crate::{
-    github::{Change, GitHub},
+    github::{Change, EscalationTarget, GitHub},
     harness::{HarnessError, Implementer, Reviewer},
     schemas::Verdict,
 };
@@ -94,13 +94,14 @@ impl Policy {
         worker: &mut impl Implementer,
     ) -> Result<(), G::Error> {
         let action = gh.snapshot().await?.next_action();
-        let number = match action {
+        let target = match action {
             Action::Idle => {
                 sleep(self.poll_interval).await;
                 return Ok(());
             }
             Action::Merge(n) => return gh.apply(Change::Merge(n)).await,
-            Action::Review(n, _) | Action::Revise(n) | Action::Implement(n) => n,
+            Action::Review(n, _) | Action::Revise(n) => EscalationTarget::PullRequest(n),
+            Action::Implement(n) => EscalationTarget::Issue(n),
         };
         let mut invalid = false;
         let mut retries = 0;
@@ -139,7 +140,7 @@ impl Policy {
                     sleep(Duration::from_secs(1 << retries.min(5))).await;
                     retries += 1;
                 }
-                Err(_) => break Change::Escalate(number),
+                Err(_) => break Change::Escalate(target),
             }
         };
         gh.apply(change).await
