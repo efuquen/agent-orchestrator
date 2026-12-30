@@ -1,0 +1,17 @@
+# Relative to this file. Use the checkout documented in CONTRIBUTING.md.
+[plugins.dev]
+enabled = true
+path = "../dev-plugin"
+version = "0.1.0"
+
+[roles.planner]
+harness = "codex"
+skills = ["dev-spec", "dev-track"]
+
+[roles.implementer]
+harness = "agy"
+skills = ["dev-implement", "dev-verify", "dev-doc-review"]
+
+[roles.reviewer]
+harness = "codex"
+skills = ["dev-spec", "dev-verify", "dev-doc-review"]

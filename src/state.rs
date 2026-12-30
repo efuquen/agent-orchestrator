@@ -6,7 +6,7 @@ use crate::{
 use std::time::Duration;
 use tokio::time::sleep;
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum PrState {
     #[serde(rename = "state:approved")]
     Approved,
@@ -17,7 +17,7 @@ pub enum PrState {
     #[serde(rename = "state:needs-human")]
     NeedsHuman,
 }
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum IssueState {
     #[serde(rename = "state:ready")]
     Ready,
@@ -26,13 +26,14 @@ pub enum IssueState {
     #[serde(rename = "state:needs-human")]
     NeedsHuman,
 }
+#[derive(Clone)]
 pub struct PullRequest {
     pub number: u64,
     pub state: PrState,
     pub green: bool,
     pub round: u32,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Snapshot {
     pub prs: Vec<PullRequest>,
     pub issues: Vec<(u64, IssueState)>,

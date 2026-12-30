@@ -1,25 +1,56 @@
-use clap::Parser;
+mod prompt;
+mod simulation;
+
+use clap::{ArgGroup, Parser};
+use prompt::{Result, Role, Workflow};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(
-    about = "Generate agent-orchestrator contracts",
-    arg_required_else_help = true
+    about = "Preview agent-orchestrator workflows offline",
+    arg_required_else_help = true,
+    group(ArgGroup::new("mode").required(true).args(["emit_schemas", "simulate", "print_prompt"]))
 )]
 struct Args {
     /// Write review and planner JSON schemas to ./schemas
     #[arg(long)]
     emit_schemas: bool,
+    /// Rehearse a synthetic milestone with virtual time
+    #[arg(long)]
+    simulate: bool,
+    /// Show a role's instructions for a sample task
+    #[arg(long)]
+    print_prompt: Option<Role>,
+    /// Trusted local TOML profile (omit for built-in roles without plugins)
+    #[arg(long, conflicts_with = "emit_schemas")]
+    config: Option<PathBuf>,
 }
 
-fn main() -> std::io::Result<()> {
-    run(Args::parse(), "schemas".as_ref())
-}
-
-fn run(args: Args, dir: &std::path::Path) -> std::io::Result<()> {
+fn run(args: Args, dir: &std::path::Path) -> Result<()> {
     if args.emit_schemas {
-        agent_orchestrator::schemas::emit(dir)?;
+        return Ok(agent_orchestrator::schemas::emit(dir)?);
+    }
+    let workflow = Workflow::load(args.config.as_deref())?;
+    if let Some(role) = args.print_prompt {
+        println!("{}", workflow.compose(role, role.example())?);
+    } else {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()?;
+        print!("{}", runtime.block_on(simulation::run(&workflow))?);
     }
     Ok(())
+}
+
+fn main() -> std::process::ExitCode {
+    match run(Args::parse(), "schemas".as_ref()) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("error: {err}");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]
@@ -32,9 +63,7 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         let output = dir.join("schemas");
         run(
-            Args {
-                emit_schemas: false,
-            },
+            Args::parse_from(["agent-orchestrator", "--simulate"]),
             &output,
         )
         .unwrap();
