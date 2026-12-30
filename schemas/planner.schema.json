@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlannerOutput",
+  "type": "object",
+  "properties": {
+    "milestone_complete": {
+      "type": "boolean"
+    },
+    "new_issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PlannedIssue"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "milestone_complete",
+    "new_issues"
+  ],
+  "$defs": {
+    "PlannedIssue": {
+      "type": "object",
+      "properties": {
+        "acceptance_criteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "body",
+        "acceptance_criteria"
+      ]
+    }
+  }
+}
