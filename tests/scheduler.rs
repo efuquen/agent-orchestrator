@@ -205,6 +205,10 @@ fn generated_contracts_match_rust() {
             include_str!("../schemas/planner.schema.json"),
             schemars::schema_for!(PlannerOutput),
         ),
+        (
+            include_str!("../schemas/implementer.schema.json"),
+            schemars::schema_for!(ImplementerOutput),
+        ),
     ] {
         assert_eq!(file, serde_json::to_string_pretty(&schema).unwrap() + "\n");
     }

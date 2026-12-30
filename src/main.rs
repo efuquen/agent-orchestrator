@@ -83,6 +83,7 @@ mod tests {
         .unwrap();
         assert!(output.join("review.schema.json").is_file());
         assert!(output.join("planner.schema.json").is_file());
+        assert!(output.join("implementer.schema.json").is_file());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
