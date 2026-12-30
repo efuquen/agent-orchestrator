@@ -3,7 +3,10 @@ use super::prompt::{Result, Role, Workflow};
 use agent_orchestrator::{
     github::{Change, GitHub},
     harness::{HarnessError, Implementer, Reviewer},
-    schemas::{PlannerOutput, ReviewBlocker, ReviewOutput, Verdict},
+    schemas::{
+        CheckResult, ImplementationStatus, ImplementerOutput, PlannerOutput, ReviewBlocker,
+        ReviewOutput, Verdict, Verification, Version,
+    },
     state::{IssueState, Policy, PrState, PullRequest, Snapshot},
 };
 use std::time::Duration;
@@ -21,7 +24,7 @@ impl GitHub for Repo {
     }
     async fn apply(&mut self, change: Change) -> Result<()> {
         match change {
-            Change::OpenPullRequest(1) => {
+            Change::OpenPullRequest(1, _) => {
                 self.state.issues[0].1 = IssueState::InProgress;
                 self.state.prs.push(PullRequest {
                     number: 2,
@@ -46,7 +49,7 @@ impl GitHub for Repo {
                 }
                 pr.state = next;
             }
-            Change::PushRevision(2) => {
+            Change::PushRevision(2, _) => {
                 self.state.prs[0].state = PrState::AwaitingReview;
                 self.events.push_str("revise #2 -> CI green\n");
             }
@@ -71,10 +74,12 @@ impl Reviewer for ReviewScript {
         self.attempts += 1;
         match self.attempts {
             1 => Ok(ReviewOutput {
+                schema_version: Version::V1,
+                summary: "Empty names produce an empty greeting.".into(),
                 verdict: Verdict::Revise,
                 blockers: vec![ReviewBlocker {
                     file: "src/lib.rs".into(),
-                    line: 1,
+                    line: std::num::NonZeroU32::MIN,
                     comment: "Handle empty names".into(),
                 }],
                 nits: vec![],
@@ -86,6 +91,8 @@ impl Reviewer for ReviewScript {
                 })
             }
             _ => Ok(ReviewOutput {
+                schema_version: Version::V1,
+                summary: "Empty names now use the fallback.".into(),
                 verdict: Verdict::Approve,
                 blockers: vec![],
                 nits: vec![],
@@ -93,13 +100,28 @@ impl Reviewer for ReviewScript {
         }
     }
 }
+fn simulated_work(summary: &str) -> ImplementerOutput {
+    ImplementerOutput {
+        schema_version: Version::V1,
+        status: ImplementationStatus::Implemented,
+        summary: summary.into(),
+        verification: vec![Verification {
+            command: "cargo test".into(),
+            result: CheckResult::Pass,
+        }],
+        blockers: vec![],
+        remaining_risks: vec![],
+        requires_human_input: false,
+    }
+}
+
 struct Worker;
 impl Implementer for Worker {
-    async fn implement(&mut self, _: u64) -> std::result::Result<(), HarnessError> {
-        Ok(())
+    async fn implement(&mut self, _: u64) -> std::result::Result<ImplementerOutput, HarnessError> {
+        Ok(simulated_work("Implemented greeting"))
     }
-    async fn revise(&mut self, _: u64) -> std::result::Result<(), HarnessError> {
-        Ok(())
+    async fn revise(&mut self, _: u64) -> std::result::Result<ImplementerOutput, HarnessError> {
+        Ok(simulated_work("Fixed empty names"))
     }
 }
 
@@ -135,12 +157,14 @@ pub async fn run(workflow: &Workflow) -> Result<String> {
         }
         if repo.merged {
             let plan = PlannerOutput {
-                milestone_complete: repo.state.issues.is_empty(),
+                schema_version: Version::V1,
+                human_question: None,
+                milestone_complete: true,
                 new_issues: vec![],
             };
             repo.events.push_str(&format!(
                 "planner -> milestone_complete={}\n",
-                plan.milestone_complete
+                repo.state.can_complete(&plan)?
             ));
             return Ok(repo.events);
         }

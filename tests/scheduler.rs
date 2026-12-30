@@ -28,13 +28,13 @@ impl Reviewer for Reviews {
 #[derive(Default)]
 struct Worker(Vec<Action>);
 impl Implementer for Worker {
-    async fn implement(&mut self, n: u64) -> Result<(), HarnessError> {
+    async fn implement(&mut self, n: u64) -> Result<ImplementerOutput, HarnessError> {
         self.0.push(Action::Implement(n));
-        Ok(())
+        Ok(done())
     }
-    async fn revise(&mut self, n: u64) -> Result<(), HarnessError> {
+    async fn revise(&mut self, n: u64) -> Result<ImplementerOutput, HarnessError> {
         self.0.push(Action::Revise(n));
-        Ok(())
+        Ok(done())
     }
 }
 fn pr(number: u64, state: PrState, green: bool) -> PullRequest {
@@ -56,11 +56,31 @@ fn queue() -> Snapshot {
         issues: vec![(5, IssueState::InProgress), (4, IssueState::Ready)],
     }
 }
+fn done() -> ImplementerOutput {
+    ImplementerOutput {
+        schema_version: Version::V1,
+        status: ImplementationStatus::Implemented,
+        summary: "Patched".into(),
+        verification: vec![Verification {
+            command: "cargo test".into(),
+            result: CheckResult::Pass,
+        }],
+        remaining_risks: vec![],
+        blockers: vec![],
+        requires_human_input: false,
+    }
+}
 fn approval() -> ReviewOutput {
     ReviewOutput {
+        schema_version: Version::V1,
+        summary: "Looks good".into(),
         verdict: Verdict::Approve,
         blockers: vec![],
-        nits: vec!["rename variable".into()],
+        nits: vec![Nit {
+            comment: "rename variable".into(),
+            file: None,
+            line: None,
+        }],
     }
 }
 #[tokio::test]
@@ -90,8 +110,8 @@ async fn drains_eligible_work_in_priority_order() {
                 next: PrState::Approved,
                 ..
             },
-            Change::PushRevision(3),
-            Change::OpenPullRequest(4)
+            Change::PushRevision(3, _),
+            Change::OpenPullRequest(4, _)
         ]
     ));
     assert_eq!(worker.0, [Action::Revise(3), Action::Implement(4)]);
@@ -142,7 +162,7 @@ async fn rejects_contradictions_and_caps_revisions() {
         r.verdict = Verdict::Revise;
         r.blockers.push(ReviewBlocker {
             file: "lib.rs".into(),
-            line: 1,
+            line: std::num::NonZeroU32::MIN,
             comment: "broken".into(),
         });
         reviewer.0.push_back(Ok(r));
@@ -185,6 +205,10 @@ fn generated_contracts_match_rust() {
             include_str!("../schemas/planner.schema.json"),
             schemars::schema_for!(PlannerOutput),
         ),
+        (
+            include_str!("../schemas/implementer.schema.json"),
+            schemars::schema_for!(ImplementerOutput),
+        ),
     ] {
         assert_eq!(file, serde_json::to_string_pretty(&schema).unwrap() + "\n");
     }
@@ -223,7 +247,7 @@ async fn approval_with_blockers_retries_once_then_escalates() {
         let mut output = approval();
         output.blockers.push(ReviewBlocker {
             file: "lib.rs".into(),
-            line: 1,
+            line: std::num::NonZeroU32::MIN,
             comment: "broken".into(),
         });
         reviewer.0.push_back(Ok(output));
@@ -241,14 +265,14 @@ async fn approval_with_blockers_retries_once_then_escalates() {
 
 struct FailingWorker;
 impl Implementer for FailingWorker {
-    async fn implement(&mut self, _: u64) -> Result<(), HarnessError> {
+    async fn implement(&mut self, _: u64) -> Result<ImplementerOutput, HarnessError> {
         Err(HarnessError::CommandFailed {
             code: Some(1),
             stderr: "failed".into(),
         })
     }
 
-    async fn revise(&mut self, _: u64) -> Result<(), HarnessError> {
+    async fn revise(&mut self, _: u64) -> Result<ImplementerOutput, HarnessError> {
         Err(HarnessError::CommandFailed {
             code: Some(1),
             stderr: "failed".into(),
@@ -286,4 +310,80 @@ async fn escalation_preserves_the_worker_target() {
             Change::Escalate(EscalationTarget::PullRequest(7))
         ]
     ));
+}
+
+struct Reports(VecDeque<ImplementerOutput>);
+impl Implementer for Reports {
+    async fn implement(&mut self, _: u64) -> Result<ImplementerOutput, HarnessError> {
+        Ok(self.0.pop_front().unwrap())
+    }
+    async fn revise(&mut self, _: u64) -> Result<ImplementerOutput, HarnessError> {
+        Ok(self.0.pop_front().unwrap())
+    }
+}
+
+// @verifies OUTPUT-JSON-001/POST-02 integration
+#[tokio::test]
+async fn hold_unfinished_work_without_publication_and_retry_only_invalid_reports() {
+    let mut gh = MockGh::default();
+    let mut worker = Reports(VecDeque::new());
+    gh.snapshots.push_back(Snapshot {
+        prs: vec![pr(7, PrState::NeedsRevision, true)],
+        ..Snapshot::default()
+    });
+    let mut blocked = done();
+    blocked.status = ImplementationStatus::Blocked;
+    blocked.requires_human_input = true;
+    blocked.blockers.push("Choose a branch".into());
+    worker.0.push_back(blocked);
+    for id in [8, 9] {
+        gh.snapshots.push_back(Snapshot {
+            issues: vec![(id, IssueState::Ready)],
+            ..Snapshot::default()
+        });
+    }
+    let mut incomplete = done();
+    incomplete.status = ImplementationStatus::Incomplete;
+    incomplete.verification[0].result = CheckResult::Fail;
+    worker.0.push_back(incomplete);
+    for _ in 0..2 {
+        let mut invalid = done();
+        invalid.verification.clear();
+        worker.0.push_back(invalid);
+    }
+    for _ in 0..3 {
+        Policy::default()
+            .tick(&mut gh, &mut Reviews::default(), &mut worker)
+            .await
+            .unwrap();
+    }
+    assert!(worker.0.is_empty());
+    assert!(matches!(gh.writes.as_slice(),[
+        Change::HoldWork(EscalationTarget::PullRequest(7),report),
+        Change::HoldWork(EscalationTarget::Issue(8),partial),
+        Change::Escalate(EscalationTarget::Issue(9))
+    ] if report.blockers==["Choose a branch"] && report.verification[0].command=="cargo test" && partial.verification[0].result==CheckResult::Fail));
+}
+
+// @verifies OUTPUT-JSON-001/INV-01 integration
+#[test]
+fn planner_cannot_override_open_work() {
+    let mut proposal = PlannerOutput {
+        schema_version: Version::V1,
+        milestone_complete: true,
+        new_issues: vec![],
+        human_question: None,
+    };
+    let mut snapshot = Snapshot::default();
+    assert_eq!(snapshot.can_complete(&proposal), Ok(true));
+    snapshot.issues.push((1, IssueState::NeedsHuman));
+    assert_eq!(snapshot.can_complete(&proposal), Ok(false));
+    snapshot.issues.clear();
+    snapshot.prs.push(pr(2, PrState::Approved, true));
+    assert_eq!(snapshot.can_complete(&proposal), Ok(false));
+    snapshot.prs.clear();
+    proposal.human_question = Some("Ship now?".into());
+    assert!(snapshot.can_complete(&proposal).is_err());
+    proposal.milestone_complete = false;
+    assert_eq!(snapshot.can_complete(&proposal), Ok(false));
 }

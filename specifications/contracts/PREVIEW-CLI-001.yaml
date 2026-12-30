@@ -3,6 +3,9 @@ version: 1
 status: draft
 title: Offline preview commands
 domain: preview
+criticality: normal
+description: Compose role previews and simulate a bounded milestone without external effects.
+related: []
 requirements: [REQ-PREVIEW-001]
 traces:
   REQ-PREVIEW-001/B-01: [POST-01]

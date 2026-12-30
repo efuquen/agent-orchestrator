@@ -1,37 +1,57 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PlannerOutput",
+  "description": "Planner proposal. Only one of completion, new issues or a question may be active.",
   "type": "object",
   "properties": {
+    "human_question": {
+      "description": "Ask a maintainer to resolve ambiguity. Omit or use null otherwise.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "milestone_complete": {
+      "description": "Request an independent completion check. Requires no issues or question.",
       "type": "boolean"
     },
     "new_issues": {
+      "description": "Proposed issues, subject to the orchestrator's backlog cap.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/PlannedIssue"
       }
+    },
+    "schema_version": {
+      "description": "Contract revision. Send \"1\".",
+      "$ref": "#/$defs/Version"
     }
   },
   "additionalProperties": false,
   "required": [
+    "schema_version",
     "milestone_complete",
     "new_issues"
   ],
   "$defs": {
     "PlannedIssue": {
+      "description": "One independently verifiable issue proposal.",
       "type": "object",
       "properties": {
         "acceptance_criteria": {
+          "description": "At least one concrete, observable acceptance check.",
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "minItems": 1
         },
         "body": {
+          "description": "Intended outcome and scope.",
           "type": "string"
         },
         "title": {
+          "description": "Short title for the proposed issue.",
           "type": "string"
         }
       },
@@ -40,6 +60,13 @@
         "title",
         "body",
         "acceptance_criteria"
+      ]
+    },
+    "Version": {
+      "description": "Exact wire revision shared by the three roles.",
+      "type": "string",
+      "enum": [
+        "1"
       ]
     }
   }

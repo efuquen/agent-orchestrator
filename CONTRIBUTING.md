@@ -24,6 +24,16 @@ The preview CLI only assembles prompts.
 4. Use **dev-pr** for authorized publication from an interactive checkout.
    Preview roles have no publishing authority.
 
+## Specification layout
+
+Write observable outcomes and acceptance examples in
+[`specifications/requirements/REQ-<DOMAIN>-<NNN>.md`](specifications/requirements/).
+Define preconditions, postconditions, invariants and errors in
+[`specifications/contracts/<DOMAIN>-<TOPIC>-<NNN>.yaml`](specifications/contracts/).
+Match each filename to its record ID and trace obligations by ID.
+For example, [REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md)
+maps to [OUTPUT-JSON-001](specifications/contracts/OUTPUT-JSON-001.yaml).
+
 ## Checks
 
 ```sh

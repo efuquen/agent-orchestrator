@@ -1,7 +1,7 @@
 use crate::{
     github::{Change, EscalationTarget, GitHub},
     harness::{HarnessError, Implementer, Reviewer},
-    schemas::Verdict,
+    schemas::{Contract, ImplementationStatus, Plan, PlannerOutput, Verdict},
 };
 use std::time::Duration;
 use tokio::time::sleep;
@@ -48,6 +48,14 @@ pub enum Action {
 }
 
 impl Snapshot {
+    /// Check a planner proposal against all open milestone work in this snapshot.
+    /// Callers must supply a complete snapshot. A true result grants no write authority.
+    pub fn can_complete(&self, proposal: &PlannerOutput) -> Result<bool, &'static str> {
+        Ok(matches!(proposal.decision()?, Plan::CheckCompletion)
+            && self.issues.is_empty()
+            && self.prs.is_empty())
+    }
+
     pub fn next_action(&self) -> Action {
         use PrState::*;
         for state in [Approved, AwaitingReview, NeedsRevision] {
@@ -109,25 +117,34 @@ impl Policy {
         let change = loop {
             let result = match action {
                 Action::Review(pr, round) => reviewer.review(pr).await.and_then(|output| {
-                    let next = match (&output.verdict, output.blockers.is_empty()) {
-                        (Verdict::Approve, true) => PrState::Approved,
-                        (Verdict::Revise, false) if round < self.max_rounds => {
-                            PrState::NeedsRevision
-                        }
-                        (Verdict::Revise, false) => PrState::NeedsHuman,
-                        _ => {
-                            return Err(HarnessError::InvalidOutput(
-                                "verdict contradicts blockers".into(),
-                            ));
-                        }
+                    output
+                        .validate()
+                        .map_err(|e| HarnessError::InvalidOutput(e.into()))?;
+                    let next = match output.verdict {
+                        Verdict::Approve => PrState::Approved,
+                        Verdict::Revise if round < self.max_rounds => PrState::NeedsRevision,
+                        Verdict::Revise => PrState::NeedsHuman,
                     };
                     Ok(Change::Review { pr, output, next })
                 }),
-                Action::Revise(n) => worker.revise(n).await.map(|()| Change::PushRevision(n)),
-                Action::Implement(n) => worker
-                    .implement(n)
-                    .await
-                    .map(|()| Change::OpenPullRequest(n)),
+                Action::Revise(_) | Action::Implement(_) => {
+                    let report = match target {
+                        EscalationTarget::Issue(n) => worker.implement(n).await,
+                        EscalationTarget::PullRequest(n) => worker.revise(n).await,
+                    };
+                    report.and_then(|output| {
+                        output
+                            .validate()
+                            .map_err(|e| HarnessError::InvalidOutput(e.into()))?;
+                        if output.status != ImplementationStatus::Implemented {
+                            return Ok(Change::HoldWork(target, output));
+                        }
+                        Ok(match target {
+                            EscalationTarget::Issue(n) => Change::OpenPullRequest(n, output),
+                            EscalationTarget::PullRequest(n) => Change::PushRevision(n, output),
+                        })
+                    })
+                }
                 _ => unreachable!(),
             };
             match result {

@@ -1,10 +1,10 @@
 use crate::{
-    schemas::ReviewOutput,
+    schemas::{ImplementerOutput, ReviewOutput},
     state::{PrState, Snapshot},
 };
 
 /// Preserve the resource kind so adapters can route failed work without a lookup.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EscalationTarget {
     Issue(u64),
     PullRequest(u64),
@@ -18,8 +18,10 @@ pub enum Change {
         output: ReviewOutput,
         next: PrState,
     },
-    PushRevision(u64),
-    OpenPullRequest(u64),
+    PushRevision(u64, ImplementerOutput),
+    OpenPullRequest(u64, ImplementerOutput),
+    /// Request human inspection without publishing. Keep evidence on the original issue or PR.
+    HoldWork(EscalationTarget, ImplementerOutput),
     Escalate(EscalationTarget),
 }
 

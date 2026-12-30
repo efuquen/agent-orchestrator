@@ -203,6 +203,33 @@ fn fails_closed() {
 }
 
 #[test]
+fn validate_output_rejects_conflicting_flags_before_reading_input() {
+    let conflicts = Fixture::new("validation-conflicts");
+    for args in [
+        &["--config", "bad"][..],
+        &["--simulate"],
+        &["--print-prompt", "reviewer"],
+        &["--emit-schemas"],
+    ] {
+        let output = cli()
+            .current_dir(&conflicts.0)
+            .args(args)
+            .args(["--validate-output", "planner"])
+            .output()
+            .unwrap();
+        // A missing config or empty stdin would also fail, but only after parsing.
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        let diagnostic = error.lines().next().unwrap();
+        assert!(
+            diagnostic.contains(args[0]) && diagnostic.contains("--validate-output"),
+            "{error}"
+        );
+    }
+    assert!(!conflicts.0.join("schemas").exists());
+}
+
+#[test]
 fn mutually_exclusive_modes_and_schema_export() {
     let f = Fixture::new("modes");
     for args in [

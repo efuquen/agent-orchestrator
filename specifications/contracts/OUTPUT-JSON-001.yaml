@@ -1,0 +1,34 @@
+id: OUTPUT-JSON-001
+version: 1
+status: draft
+domain: output
+title: Versioned agent reports
+criticality: high
+description: Validate agent decisions before the scheduler requests an action.
+related: []
+requirements: [REQ-OUTPUT-001]
+traces:
+  REQ-OUTPUT-001/B-01: [POST-01]
+  REQ-OUTPUT-001/B-02: [ERR-01, INV-01]
+  REQ-OUTPUT-001/B-03: [POST-02, INV-01]
+  REQ-OUTPUT-001/B-04: [POST-03, ERR-01]
+preconditions:
+  - id: PRE-01
+    description: Supply one JSON object for the selected role.
+postconditions:
+  - id: POST-01
+    description: Previews and exports share field descriptions and schema version.
+  - id: POST-02
+    description: Retain evidence on work proposals and human handoffs.
+  - id: POST-03
+    description: Return one planner intent as defined in docs/agent-contracts.md.
+invariants:
+  - id: INV-01
+    description: Reports never authorize writes or execute reported commands.
+errors:
+  - id: ERR-01
+    description: Structural or semantic violation.
+    behavior: Fail offline. During a scheduler tick retry invalid output once before escalation.
+side_effects: [Offline validation reads stdin and emits a diagnostic or success message.]
+verification:
+  required: [integration]
