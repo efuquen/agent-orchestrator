@@ -1,8 +1,44 @@
 # agent-orchestrator
 
-A Rust scheduler for the GitHub milestone workflow in [PRD v1.1](PRD.md).
-M1 runs the scheduler against test doubles. The executable only generates
-schemas. It needs no credentials and makes no GitHub or AI calls.
+A Rust scheduler for the GitHub milestone workflow in [PRD v1.2](PRD.md).
+M1.5 lets you rehearse a milestone locally with synthetic data and inspect
+exactly what each role would receive. No credentials or installed AI CLIs
+are required.
+
+## Try it
+
+```sh
+cargo run --locked -- --simulate
+cargo run --locked -- --print-prompt reviewer
+```
+
+The simulation runs the scheduler against in-memory GitHub and scripted
+agents. Watch issue #1 become PR #2, receive a blocking review, get revised,
+pause for 300 virtual seconds, then resume, merge and finish planning.
+The responses are scripted. Prompt content affects the reported prompt sizes
+and does not change the scripted verdicts.
+
+## Use dev-plugin
+
+With [dev-plugin](https://github.com/efuquen/dev-plugin) checked out at
+`../dev-plugin`, try the [development profile](dev.toml).
+
+```sh
+cargo run --locked -- --config dev.toml --simulate
+cargo run --locked -- --config dev.toml --print-prompt planner
+cargo run --locked -- --config dev.toml --print-prompt implementer
+cargo run --locked -- --config dev.toml --print-prompt reviewer
+```
+
+The path is relative to the TOML file. Run from the target repository root
+to include its optional `AGENTS.md`. Use trusted files only. Previews print
+their contents to stdout. Skill references are not followed. Harness names
+are display labels and no plugin code runs.
+
+Omit `--config` for built-in roles. Setting `enabled = false` preserves role
+bindings and skips all plugin reads. A missing enabled skill or unexpected
+manifest version fails the whole profile before any prompt is printed.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow and version details.
 
 ## Local development
 

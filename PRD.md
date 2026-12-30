@@ -1,6 +1,6 @@
 # PRD: agent-orchestrator
 
-**Version:** 1.1  
+**Version:** 1.2\
 **Status:** Draft  
 **Date:** December 30, 2026  
 
@@ -50,6 +50,44 @@ Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`agen
 * **Development vs. Execution:** Build and test the orchestrator repository inside an interactive IDE (e.g., Antigravity), then deploy the compiled release binary standalone via `launchd` (macOS) or `systemd` (Linux) so it survives IDE restarts.
 * **Deterministic Verification:** Linting, building, and unit tests run in GitHub Actions CI. Neither agent is trusted solely on self-reported test success.
 * **Subprocess-First GitHub/Git Integration:** Shell out cleanly to `gh` and `git` via `tokio::process::Command` first to keep boilerplate low and reuse existing `NEON_BOT_TOKEN` / `ASTRA_BOT_TOKEN` environment variables (with optional future migration to `octocrab`).
+
+---
+
+### Workflow plugins and authority
+
+Operators may supply a trusted local Markdown workflow independently of the
+AI harness. The first supported layout is [dev-plugin](https://github.com/efuquen/dev-plugin).
+The orchestrator owns Git operations, labels, issue creation, reviews posted
+to GitHub and merges. Agents supply proposed decisions or worktree edits.
+A skill cannot grant permission. Live adapters in M2 must enforce isolation
+outside the prompt and require explicit, repository-scoped authorization for
+external writes, including unattended merges. GitHub remains authoritative
+for execution. ROADMAP.md records product intent only.
+
+### M1.5 offline contract
+
+* Choose one of `--simulate`, `--print-prompt planner|implementer|reviewer`
+  or `--emit-schemas`. Only the first two accept `--config PATH`.
+* Without a profile, use mock roles and no plugin. The [example](dev.toml)
+  assigns dev-spec and dev-track to planning, dev-implement and verification
+  to implementation, and specification and verification to review. Both
+  implementation and review include dev-doc-review. Keep dev-pr and
+  dev-bootstrap for interactive use.
+* Resolve an enabled plugin relative to the profile. Match plugin.json
+  version exactly, load rules/AGENTS.md and read selected skills from
+  `skills/<name>/SKILL.md`. Reject traversal, duplicate names per role,
+  missing resources, unknown configuration fields and escaping symlinks
+  before output. Disabled plugins contribute no context.
+* Compose role limits, plugin rules, ordered skill bodies, optional working
+  directory AGENTS.md, synthetic task, then the Rust-derived output schema
+  for the planner or reviewer. Do not execute plugin code or follow links.
+* Exercise the real scheduler with a synthetic issue, green CI, blocking
+  review, revision, virtual quota pause, fresh snapshot, approval, merge and
+  simulated planner completion. Preview commands perform local reads only.
+  No live authorization, provider invocation or credential access is needed.
+
+See the [draft requirement](specifications/REQ-PREVIEW-001.md) and
+[CLI contract](specifications/PREVIEW-CLI-001.yaml).
 
 ---
 
@@ -221,5 +259,6 @@ agent-orchestrator/
 ## 9. Milestones & Acceptance Criteria
 
 * **M1 — Cargo Scaffold & Mocked Loop:** `Cargo.toml`, `src/schemas.rs` (`--emit-schemas`), `src/state.rs`, and unit tests passing with mocked `gh` and harness adapters (covering `merge → review → revise → implement` and `HarnessError::QuotaExhausted` sleeps).
+* **M1.5 — Offline workflow previews:** Run all three prompt previews and a deterministic simulation with and without dev-plugin. Verify role isolation, fail-closed configuration and virtual quota recovery through CLI tests.
 * **M2 — Real Adapters:** Working `src/harness/codex.rs` and `src/harness/agy.rs` adapters with distinct GitHub bot tokens tested against a sandbox repository.
 * **M3 — Unattended Milestone Run:** Compile release binary, deploy via `launchd`/`systemd`, and complete a multi-issue Milestone end-to-end with at least one simulated or real quota pause and automatic resume.

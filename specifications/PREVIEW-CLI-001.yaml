@@ -1,0 +1,28 @@
+id: PREVIEW-CLI-001
+version: 1
+status: draft
+title: Offline preview commands
+domain: preview
+requirements: [REQ-PREVIEW-001]
+traces:
+  REQ-PREVIEW-001/B-01: [POST-01]
+  REQ-PREVIEW-001/B-02: [ERR-01]
+  REQ-PREVIEW-001/B-03: [INV-01, POST-02]
+preconditions:
+  - id: PRE-01
+    description: Select one mode and supply trusted local UTF-8 files.
+postconditions:
+  - id: POST-01
+    description: Compose role limits, enabled rules, ordered skills, optional AGENTS.md, synthetic task and applicable schema.
+  - id: POST-02
+    description: Run bounded scheduler ticks using virtual time and report the simulated planner result after merge.
+invariants:
+  - id: INV-01
+    description: Preview performs local reads only and never launches a harness or contacts GitHub.
+errors:
+  - id: ERR-01
+    description: Invalid configuration or missing required context fails before output. Correct the input and rerun.
+    behavior: Reject before output. Retry after correcting local files.
+side_effects: [Local file reads and terminal output]
+verification:
+  required: [integration]
