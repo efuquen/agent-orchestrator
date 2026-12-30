@@ -3,6 +3,9 @@ version: 1
 status: draft
 domain: output
 title: Versioned agent reports
+criticality: high
+description: Validate agent decisions before the scheduler requests an action.
+related: []
 requirements: [REQ-OUTPUT-001]
 traces:
   REQ-OUTPUT-001/B-01: [POST-01]

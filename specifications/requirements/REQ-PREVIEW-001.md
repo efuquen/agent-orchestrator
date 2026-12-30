@@ -3,6 +3,12 @@ id: REQ-PREVIEW-001
 version: 1
 status: draft
 title: Rehearse a milestone offline
+scope: Offline role prompts and a simulated milestone.
+definitions:
+  - A preview is a locally composed prompt or a simulated scheduler trace.
+failure: Reject invalid context before printing a preview.
+non_goals: [Live provider calls and GitHub mutations]
+dependencies: []
 obligations:
   B-01: Inspect role-specific instructions before spending quota.
   B-02: Reject invalid inputs before printing any preview.

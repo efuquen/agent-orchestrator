@@ -86,8 +86,8 @@ for execution. ROADMAP.md records product intent only.
   simulated planner completion. Preview commands perform local reads only.
   No live authorization, provider invocation or credential access is needed.
 
-See the [draft requirement](specifications/REQ-PREVIEW-001.md) and
-[CLI contract](specifications/PREVIEW-CLI-001.yaml).
+See the [draft requirement](specifications/requirements/REQ-PREVIEW-001.md) and
+[CLI contract](specifications/contracts/PREVIEW-CLI-001.yaml).
 
 ---
 
@@ -195,8 +195,8 @@ all cross-field invariants. Live adapters remain M2 work and must verify
 the current head, CI, open milestone work and available backlog capacity
 before performing the corresponding action.
 
-See [REQ-OUTPUT-001](specifications/REQ-OUTPUT-001.md) and
-[OUTPUT-JSON-001](specifications/OUTPUT-JSON-001.yaml).
+See [REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md) and
+[OUTPUT-JSON-001](specifications/contracts/OUTPUT-JSON-001.yaml).
 
 ---
 

@@ -3,6 +3,12 @@ id: REQ-OUTPUT-001
 version: 1
 status: draft
 title: Check role decisions before acting
+scope: Offline validation of role reports and scheduler handoffs.
+definitions:
+  - A report is one versioned JSON object for a single role.
+failure: Reject invalid reports before acting on the proposed decision.
+non_goals: [Live provider integration and GitHub writes]
+dependencies: []
 obligations:
   B-01: Expose the same versioned contract in role prompts and exported schemas.
   B-02: Reject malformed, incompatible or contradictory decisions before acting.
