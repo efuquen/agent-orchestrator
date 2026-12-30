@@ -1,4 +1,4 @@
-# PRD: Harness-Agnostic Autonomous Milestone Orchestrator
+# PRD: agent-orchestrator
 
 **Version:** 1.1  
 **Status:** Draft  
@@ -12,7 +12,7 @@
 Running autonomous coding loops across rolling AI subscription quotas (e.g., Antigravity Neon, Codex Astra) is brittle when relying on stateless CI runners or UI-heavy desktop orchestrators. Existing tools either lack unattended auto-merge authority, fail to distinguish between code failures and rolling quota exhaustion, or lock workflows to a single AI provider.
 
 ### Solution
-Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`milestone-orchestrator`) powered by `tokio` and `schemars` that uses **GitHub Issues, Pull Requests, and Labels as the single source of truth (state machine)**. The daemon coordinates two decoupled, swappable AI roles—a **Planner/Reviewer** (e.g., Codex Astra) and an **Implementer** (e.g., Antigravity Neon)—to autonomously execute an entire GitHub Milestone, handle multi-turn PR review feedback, merge approved PRs, and gracefully sleep/resume across quota reset windows.
+Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`agent-orchestrator`) powered by `tokio` and `schemars` that uses **GitHub Issues, Pull Requests, and Labels as the single source of truth (state machine)**. The daemon coordinates two decoupled, swappable AI roles—a **Planner/Reviewer** (e.g., Codex Astra) and an **Implementer** (e.g., Antigravity Neon)—to autonomously execute an entire GitHub Milestone, handle multi-turn PR review feedback, merge approved PRs, and gracefully sleep/resume across quota reset windows.
 
 ### Core Objectives
 * **Single-Binary Deployment:** Ship one static binary to a headless Linux box or Mac mini with zero `venv`/runtime drift across `launchd`/`systemd` units.
@@ -33,7 +33,7 @@ Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`mile
 └──────────────▲───────────────────────────────────▲──────────────┘
                │ (NEON_BOT_TOKEN)                  │ (ASTRA_BOT_TOKEN)
 ┌──────────────┴───────────────────────────────────┴──────────────┐
-│     milestone-orchestrator (Rust / tokio / single binary)       │
+│     agent-orchestrator (Rust / tokio / single binary)           │
 │  • State Machine Loop (merge → review → revise → implement)     │
 │  • Quota Classifier & tokio::time::sleep Backoff Scheduler      │
 │  • Git Worktree Manager & schemars / serde_json Validator       │
@@ -187,7 +187,7 @@ pub struct PlannerOutput {
 ## 8. Proposed Repository Layout
 
 ```text
-milestone-orchestrator/
+agent-orchestrator/
 ├── Cargo.toml
 ├── config.toml                  # Repo, milestone, role bindings, limits, backoff
 ├── AGENTS.md                    # Shared repo invariants
@@ -212,8 +212,8 @@ milestone-orchestrator/
 │       ├── agy.rs               # Antigravity CLI (agy) adapter
 │       └── generic_cli.rs       # Fallback adapter for Claude Code / Ollama / custom CLIs
 └── deploy/
-    ├── com.user.milestone-orchestrator.plist  # macOS launchd service
-    └── milestone-orchestrator.service         # Linux systemd unit
+    ├── com.user.agent-orchestrator.plist  # macOS launchd service
+    └── agent-orchestrator.service         # Linux systemd unit
 ```
 
 ---

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReviewOutput",
+  "type": "object",
+  "properties": {
+    "blockers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReviewBlocker"
+      }
+    },
+    "nits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verdict": {
+      "$ref": "#/$defs/Verdict"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "verdict",
+    "blockers",
+    "nits"
+  ],
+  "$defs": {
+    "ReviewBlocker": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "comment"
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "APPROVE",
+        "REVISE"
+      ]
+    }
+  }
+}
