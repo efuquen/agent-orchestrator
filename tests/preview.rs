@@ -235,3 +235,31 @@ fn mutually_exclusive_modes_and_schema_export() {
         include_str!("../schemas/planner.schema.json")
     );
 }
+
+#[test]
+fn malformed_manifest_names_the_file() {
+    let f = Fixture::new("manifest");
+    fs::write(f.0.join("profiles/plugin/plugin.json"), "{").unwrap();
+    f.reject(PROFILE, "plugin.json:");
+}
+
+// @verifies PREVIEW-CLI-001/POST-01 integration
+#[test]
+fn blank_repository_guidance_matches_absent_guidance() {
+    let f = Fixture::new("blank");
+    let path = f.0.join("AGENTS.md");
+    let args = ["--print-prompt", "reviewer"];
+    fs::remove_file(&path).unwrap();
+    let absent = f.run(PROFILE, &args);
+    assert!(absent.status.success());
+    assert!(!String::from_utf8_lossy(&absent.stdout).contains("## Repository instructions"));
+    for content in ["", " \n\t "] {
+        fs::write(&path, content).unwrap();
+        let output = f.run(PROFILE, &args);
+        assert!(output.status.success());
+        assert!(
+            output.stdout == absent.stdout,
+            "unexpected section for {content:?}"
+        );
+    }
+}

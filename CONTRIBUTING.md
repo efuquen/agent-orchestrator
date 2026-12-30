@@ -3,7 +3,7 @@
 Use stable Rust with rustfmt and Clippy. Start from the repository root.
 For the same engineering workflow used to build M1.5, keep a trusted
 [dev-plugin checkout](https://github.com/efuquen/dev-plugin) beside this
-repository. We tested revision `2a9247c3fd2641dba48e75d02427872ccecbba5b`.
+repository. We tested revision `7439a87f59150884099e927654f253910b5049f7`.
 The [development profile](dev.toml) checks manifest version 0.1.0.
 A version string alone cannot verify the contents of a checkout.
 

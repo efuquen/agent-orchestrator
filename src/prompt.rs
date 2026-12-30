@@ -115,8 +115,8 @@ impl Workflow {
             let dir = dir
                 .canonicalize()
                 .map_err(|e| format!("{}: {e}", dir.display()))?;
-            let manifest: serde_json::Value =
-                serde_json::from_str(&resource(&dir, "plugin.json")?)?;
+            let manifest: serde_json::Value = serde_json::from_str(&resource(&dir, "plugin.json")?)
+                .map_err(|e| format!("plugin.json: {e}"))?;
             if plugin.version.is_empty() || manifest["version"] != plugin.version {
                 return Err(format!(
                     "expected plugin version {}, found {}",
@@ -155,6 +155,7 @@ impl Workflow {
             roles.insert(role, ctx);
         }
         let repo = match fs::read_to_string("AGENTS.md") {
+            Ok(s) if s.trim().is_empty() => String::new(),
             Ok(s) => format!("## Repository instructions\n{s}\n"),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(e) => return Err(format!("AGENTS.md: {e}").into()),
