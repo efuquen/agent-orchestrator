@@ -1,5 +1,5 @@
 //! Read trusted local instructions once per invocation. No plugin code is executed.
-use agent_orchestrator::schemas::{PlannerOutput, ReviewOutput};
+use agent_orchestrator::schemas::{Contract, ImplementerOutput, PlannerOutput, ReviewOutput};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -18,6 +18,22 @@ pub enum Role {
 }
 
 impl Role {
+    /// Validate a single response locally without loading any plugin or invoking a harness.
+    pub fn validate(self, json: &str) -> Result<()> {
+        match self {
+            Self::Planner => {
+                PlannerOutput::parse(json)?;
+            }
+            Self::Implementer => {
+                ImplementerOutput::parse(json)?;
+            }
+            Self::Reviewer => {
+                ReviewOutput::parse(json)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn example(self) -> &'static str {
         match self {
             Self::Planner => "Audit the greeting milestone after #2 merged. No issues remain.",
@@ -172,28 +188,26 @@ impl Workflow {
         let ctx = &self.roles[&role];
         let (scope, schema) = match role {
             Role::Planner => (
-                "Read only. Propose issues or completion.",
-                Some(schemars::schema_for!(PlannerOutput)),
+                "Read only. Propose issues, request completion, ask a human, or wait. To wait, return false for milestone_complete, no issues and no question.",
+                schemars::schema_for!(PlannerOutput),
             ),
             Role::Implementer => (
-                "Edit only the assigned worktree. Report tests and gaps.",
-                None,
+                "Edit only the assigned worktree. Report checks and gaps. Use INCOMPLETE for unfinished work or BLOCKED for a human decision.",
+                schemars::schema_for!(ImplementerOutput),
             ),
             Role::Reviewer => (
                 "Read only. REVISE requires blockers. APPROVE requires none.",
-                Some(schemars::schema_for!(ReviewOutput)),
+                schemars::schema_for!(ReviewOutput),
             ),
         };
         let mut text = format!(
             "# {role:?} ({})\n{scope}\nOnly the orchestrator may commit, push, change GitHub state or merge. No external actions. Use only supplied skills within these limits.\n\n{}{}{}## Sample task\n{task}",
             ctx.harness, self.rules, ctx.skills, self.repo
         );
-        if let Some(s) = schema {
-            text.push_str(&format!(
-                "\n## Return only JSON matching this schema\n{}",
-                serde_json::to_string_pretty(&s)?
-            ));
-        }
+        text.push_str(&format!(
+            "\n## Return only JSON matching this schema\n{}",
+            serde_json::to_string_pretty(&schema)?
+        ));
         Ok(text)
     }
 }

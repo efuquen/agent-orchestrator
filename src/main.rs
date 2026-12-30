@@ -9,10 +9,10 @@ use std::path::PathBuf;
 #[command(
     about = "Preview agent-orchestrator workflows offline",
     arg_required_else_help = true,
-    group(ArgGroup::new("mode").required(true).args(["emit_schemas", "simulate", "print_prompt"]))
+    group(ArgGroup::new("mode").required(true).args(["emit_schemas", "simulate", "print_prompt", "validate_output"]))
 )]
 struct Args {
-    /// Write review and planner JSON schemas to ./schemas
+    /// Write all three role schemas to ./schemas
     #[arg(long)]
     emit_schemas: bool,
     /// Rehearse a synthetic milestone with virtual time
@@ -21,6 +21,9 @@ struct Args {
     /// Show a role's instructions for a sample task
     #[arg(long)]
     print_prompt: Option<Role>,
+    /// Check one JSON response from stdin against a role contract
+    #[arg(long, conflicts_with = "config")]
+    validate_output: Option<Role>,
     /// Trusted local TOML profile (omit for built-in roles without plugins)
     #[arg(long, conflicts_with = "emit_schemas")]
     config: Option<PathBuf>,
@@ -29,6 +32,11 @@ struct Args {
 fn run(args: Args, dir: &std::path::Path) -> Result<()> {
     if args.emit_schemas {
         return Ok(agent_orchestrator::schemas::emit(dir)?);
+    }
+    if let Some(role) = args.validate_output {
+        role.validate(&std::io::read_to_string(std::io::stdin())?)?;
+        println!("Valid {role:?} report");
+        return Ok(());
     }
     let workflow = Workflow::load(args.config.as_deref())?;
     if let Some(role) = args.print_prompt {

@@ -1,4 +1,4 @@
-use crate::schemas::ReviewOutput;
+use crate::schemas::{ImplementerOutput, ReviewOutput};
 use std::time::Duration;
 
 #[derive(Debug, thiserror::Error)]
@@ -16,8 +16,10 @@ pub enum HarnessError {
 pub trait Reviewer {
     async fn review(&mut self, pr: u64) -> Result<ReviewOutput, HarnessError>;
 }
+/// Return the report for the assigned worktree even when work is incomplete.
+/// Use a harness error for execution, quota or parsing failures.
 #[allow(async_fn_in_trait)]
 pub trait Implementer {
-    async fn revise(&mut self, pr: u64) -> Result<(), HarnessError>;
-    async fn implement(&mut self, issue: u64) -> Result<(), HarnessError>;
+    async fn revise(&mut self, pr: u64) -> Result<ImplementerOutput, HarnessError>;
+    async fn implement(&mut self, issue: u64) -> Result<ImplementerOutput, HarnessError>;
 }

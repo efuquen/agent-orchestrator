@@ -1,44 +1,92 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ReviewOutput",
+  "description": "Reviewer decision. Only REVISE may carry blockers.",
   "type": "object",
   "properties": {
     "blockers": {
+      "description": "Corrections required before approval.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/ReviewBlocker"
       }
     },
     "nits": {
+      "description": "Optional suggestions that never count as blockers.",
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "#/$defs/Nit"
       }
     },
+    "schema_version": {
+      "description": "Contract revision. Send \"1\".",
+      "$ref": "#/$defs/Version"
+    },
+    "summary": {
+      "description": "Overall rationale for the verdict.",
+      "type": "string"
+    },
     "verdict": {
+      "description": "APPROVE with zero blockers or REVISE with at least one.",
       "$ref": "#/$defs/Verdict"
     }
   },
   "additionalProperties": false,
   "required": [
+    "schema_version",
     "verdict",
+    "summary",
     "blockers",
     "nits"
   ],
   "$defs": {
-    "ReviewBlocker": {
+    "Nit": {
+      "description": "An optional improvement. Omit both location fields for general feedback.",
       "type": "object",
       "properties": {
         "comment": {
+          "description": "Non-blocking suggestion.",
           "type": "string"
         },
         "file": {
+          "description": "Optional repository-relative file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "Optional one-based line. Requires a file.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "comment"
+      ]
+    },
+    "ReviewBlocker": {
+      "description": "A required correction anchored to the reviewed revision.",
+      "type": "object",
+      "properties": {
+        "comment": {
+          "description": "Explain the defect and the required correction.",
+          "type": "string"
+        },
+        "file": {
+          "description": "Repository-relative path in the diff.",
           "type": "string"
         },
         "line": {
+          "description": "One-based line in the reviewed file.",
           "type": "integer",
           "format": "uint32",
-          "minimum": 0
+          "minimum": 1
         }
       },
       "additionalProperties": false,
@@ -49,10 +97,18 @@
       ]
     },
     "Verdict": {
+      "description": "Decision for the supplied PR revision.",
       "type": "string",
       "enum": [
         "APPROVE",
         "REVISE"
+      ]
+    },
+    "Version": {
+      "description": "Exact wire revision shared by the three roles.",
+      "type": "string",
+      "enum": [
+        "1"
       ]
     }
   }

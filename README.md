@@ -1,6 +1,6 @@
 # agent-orchestrator
 
-A Rust scheduler for the GitHub milestone workflow in [PRD v1.2](PRD.md).
+A Rust scheduler for the GitHub milestone workflow in [PRD v1.3](PRD.md).
 M1.5 lets you rehearse a milestone locally with synthetic data and inspect
 exactly what each role would receive. No credentials or installed AI CLIs
 are required.
@@ -17,6 +17,20 @@ agents. Watch issue #1 become PR #2, receive a blocking review, get revised,
 pause for 300 virtual seconds, then resume, merge and finish planning.
 The responses are scripted. Prompt content affects the reported prompt sizes
 and does not change the scripted verdicts.
+
+## Check an agent response
+
+Our [agent contract guide](docs/agent-contracts.md) explains each role, valid and
+invalid responses, and migration from the earlier unversioned format.
+Validate a single JSON object on stdin without a profile or API access.
+
+```sh
+echo '{"schema_version":"1","milestone_complete":false,"new_issues":[]}' |
+  cargo run --locked -- --validate-output planner
+```
+
+This example means wait for work already in progress. Use `implementer` or
+`reviewer` to check the other roles. A nonzero exit indicates invalid input.
 
 ## Use dev-plugin
 
@@ -52,7 +66,7 @@ cargo test --locked
 cargo build --locked --release
 ```
 
-Edit [the Rust contracts](src/schemas.rs) and regenerate both files in
+Edit [the Rust contracts](src/schemas.rs) and regenerate all three files in
 `schemas/` together. Tests detect stale schemas. The scheduler also checks
 that REVISE has blockers and APPROVE has none.
 

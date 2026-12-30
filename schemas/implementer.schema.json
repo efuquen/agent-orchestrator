@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ImplementerOutput",
+  "description": "Worktree handoff for either an implementation or a revision.",
+  "type": "object",
+  "properties": {
+    "blockers": {
+      "description": "Reasons work cannot proceed. Required for BLOCKED and empty otherwise.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "remaining_risks": {
+      "description": "Remaining uncertainties to flag for review.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "requires_human_input": {
+      "description": "True exactly when BLOCKED on a human decision.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "description": "Contract revision. Send \"1\".",
+      "$ref": "#/$defs/Version"
+    },
+    "status": {
+      "description": "IMPLEMENTED requires passing checks. INCOMPLETE and BLOCKED stop publication.",
+      "$ref": "#/$defs/ImplementationStatus"
+    },
+    "summary": {
+      "description": "Changes made or work still needed.",
+      "type": "string"
+    },
+    "verification": {
+      "description": "Reported checks. IMPLEMENTED requires at least one check and all must pass.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Verification"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "summary",
+    "verification",
+    "remaining_risks",
+    "blockers",
+    "requires_human_input"
+  ],
+  "$defs": {
+    "CheckResult": {
+      "description": "A reported check result, independent of trusted CI.",
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT_RUN"
+      ]
+    },
+    "ImplementationStatus": {
+      "description": "Outcome of implementation or revision in the assigned worktree.",
+      "type": "string",
+      "enum": [
+        "IMPLEMENTED",
+        "INCOMPLETE",
+        "BLOCKED"
+      ]
+    },
+    "Verification": {
+      "description": "Self-reported evidence. Never execute this text.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "Command or check description for the audit trail.",
+          "type": "string"
+        },
+        "result": {
+          "description": "PASS, FAIL or NOT_RUN for the current revision.",
+          "$ref": "#/$defs/CheckResult"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "result"
+      ]
+    },
+    "Version": {
+      "description": "Exact wire revision shared by the three roles.",
+      "type": "string",
+      "enum": [
+        "1"
+      ]
+    }
+  }
+}
