@@ -5,7 +5,8 @@ title: Recover claimed issues without duplicating work
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Authenticated claim history means GitHub issue label transitions and linked PR records verified
+  as authored by the pinned automation identities.
 obligations:
   B-01: >-
     Replace state:ready with state:in-progress before launch. Reconcile authenticated claim

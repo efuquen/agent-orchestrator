@@ -24,7 +24,8 @@ postconditions:
 - id: POST-01
   description: >-
     Validate one final report against OUTPUT-JSON-001. Only IMPLEMENTED plus independently passing
-    checks and an allowed diff permits scheduler publication.
+    checks and an allowed diff (non-empty, confined to the assigned worktree, and free of
+    protected-path edits or secrets) permits scheduler publication.
 invariants:
 - id: INV-01
   description: >-

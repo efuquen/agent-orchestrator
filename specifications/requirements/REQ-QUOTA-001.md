@@ -5,7 +5,8 @@ title: Resume the interrupted role after quota exhaustion
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Quota signal means a classified provider rate-limit or quota-exhaustion error distinct from
+  ordinary command failures.
 obligations:
   B-01: >-
     For a future reset wait until reset plus 60 seconds. Otherwise back off 5, 15, 30 then 60
@@ -21,7 +22,7 @@ acceptance:
   when: the clock reaches 10:11
   then: review resumes once after refresh with round 2 and the original claim
 - covers:
-  - B-02
+  - B-01
   given: five consecutive quota errors without a usable reset
   when: virtual time advances
   then: waits are 5, 15, 30, 60 and 60 minutes

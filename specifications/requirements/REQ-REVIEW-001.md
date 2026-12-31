@@ -5,7 +5,8 @@ title: Gate revisions and squash merges on the reviewed head
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Independent approval means a non-dismissed GitHub approval by the pinned reviewer identity on
+  the current PR head SHA, distinct from the PR author.
 obligations:
   B-01: >-
     Persist each blocker-driven revision once per reviewed head. Nits alone never require revision.

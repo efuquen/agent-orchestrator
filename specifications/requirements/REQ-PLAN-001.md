@@ -5,7 +5,8 @@ title: Replay post-merge planning safely within the ready limit
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Proposal key means the deterministic tuple (repository, milestone, merge SHA, proposal index)
+  used to deduplicate planned issues.
 obligations:
   B-01: >-
     Record the plan and stable proposal keys by repository, milestone, merge SHA and proposal
@@ -16,12 +17,12 @@ obligations:
     replay. Defer excess work and reject false completion without closing the milestone.
 acceptance:
 - covers:
-  - B-01
+  - B-02
   given: one ready issue and proposals A and B
   when: the plan runs
   then: only A is created and the ready count reaches two
 - covers:
-  - B-02
+  - B-01
   given: A created just before a crash
   when: the merge event replays
   then: the existing A is recognized and no duplicate appears

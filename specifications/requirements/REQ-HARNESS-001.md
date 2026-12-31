@@ -5,7 +5,9 @@ title: Run isolated Codex and agy roles
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Allowed diff means a non-empty working-tree change confined to the assigned worktree without
+  modifying protected paths (such as CI workflows or scheduler configuration) or introducing
+  secrets.
 obligations:
   B-01: >-
     Validate one final report against OUTPUT-JSON-001. Only IMPLEMENTED plus independently passing

@@ -5,7 +5,8 @@ title: Isolate implementation and revision worktrees
 status: draft
 scope: M2.0 sandbox
 definitions:
-- Actor means the authenticated GitHub principal identified by stable ID.
+- Scheduler-owned worktree means an isolated Git worktree created under the scheduler's managed
+  directory for a single claimed issue.
 obligations:
   B-01: >-
     Create a dedicated issue worktree from the recorded revision. Reuse the PR branch for revisions.
@@ -21,7 +22,7 @@ acceptance:
   when: implementation starts
   then: only the isolated issue 12 tree changes
 - covers:
-  - B-02
+  - B-01
   given: PR 9 at H2
   when: revision starts with no local tree
   then: the new tree starts at H2 on the existing branch
