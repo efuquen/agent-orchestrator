@@ -1,5 +1,5 @@
 id: SNAPSHOT-LIVE-001
-version: 2
+version: 3
 title: Explain the next milestone action without writes
 status: draft
 domain: snapshot
@@ -16,6 +16,7 @@ traces:
   REQ-SNAPSHOT-001/B-03: [POST-02]
   REQ-SNAPSHOT-001/B-04: [PRE-02, INV-02, ERR-02]
   REQ-SNAPSHOT-001/B-05: [POST-03, ERR-01, ERR-02]
+  REQ-SNAPSHOT-001/B-06: [POST-02, ERR-01]
 description: Operators can compare a proposed action with live GitHub before enabling execution.
 preconditions:
 - id: PRE-01
@@ -34,9 +35,11 @@ postconditions:
     priority in that order.
 - id: POST-02
   description: >-
-    After collecting all pages rank eligible open work by action then ascending
+    After collecting all pages validate every state:approved PR before filtering
+    by checks or ranking eligible work by action then ascending
     numeric PR or issue number. Merge requires approved state and the latest
-    non-dismissed independent reviewer decision approving this head with no blockers.
+    non-dismissed decision from the pinned reviewer approving this exact head
+    with no unresolved blockers. The reviewer must differ from the PR author.
     Review requires awaiting-review. Revise needs a needs-revision PR even if CI
     is red. Implement requires a ready milestone issue without an open linked PR.
     Skip in-progress and needs-human items. Never infer approval from a label alone.
@@ -63,10 +66,15 @@ invariants:
     review and merge only. Never reuse an earlier success after a rerun starts.
 errors:
 - id: ERR-01
-  description: Incomplete reads or incompatible state labels.
+  description: >-
+    Incomplete reads or conflicting state, including a state:approved PR that
+    fails the approval rule in POST-02. A missing, dismissed, non-independent
+    or stale approval cannot satisfy that rule.
   behavior: >-
     Exit nonzero with empty stdout and a sanitized stderr diagnostic naming
-    the failed read or conflicting item. Never select from partial results.
+    the failed read or conflicting item and cause. For an invalid approval
+    identify the PR and explain why approval is invalid. Reject the entire
+    snapshot without selecting another item or emitting idle.
 - id: ERR-02
   description: Unreadable, empty or unsupported protection policy or head changed during collection.
   behavior: Exit nonzero with empty stdout and a sanitized stderr diagnostic identifying the PR and cause.
