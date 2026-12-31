@@ -32,6 +32,10 @@ acceptance:
   given: a stale review observation
   when: a fresh stopped observation arrives
   then: show stopped even after another 61 seconds
+- covers: [B-02]
+  given: the only observation for R1 is a failed state recorded 61 seconds ago
+  when: status reads R1 for the first time
+  then: show failed without requiring an earlier heartbeat
 failure: Return unknown for invalid or missing data and stale for age strictly greater than 60 seconds.
   Exit nonzero and show last trustworthy time if known. Never infer a crash or completion. A fresh
   observation supersedes stale state.
@@ -58,6 +62,7 @@ See the [PRD](../../PRD.md), [identity decision](https://github.com/efuquen/agen
 stateDiagram-v2
     [*] --> Unknown
     Unknown --> Fresh: valid nonterminal observation within 60 seconds
+    Unknown --> Terminal: stopped or failed
     Fresh --> Fresh: heartbeat or state change
     Fresh --> Stale: age exceeds 60 seconds
     Stale --> Fresh: current heartbeat

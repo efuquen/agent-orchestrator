@@ -27,8 +27,8 @@ postconditions:
   description: Append one UTF-8 object per line. Require version 1, UTC RFC3339 time, repository,
     milestone number, fresh opaque run_id per invocation, contiguous seq starting at 1 per run, role,
     event and reason code. Use nullable issue, pr, head SHA, round, harness, actor_id, attempt_id,
-    retry_of, operation_id, outcome and usage. Preserve issue and PR together once linked. Identity
-    is (run_id, seq), ordered by file position. Use the field names and event vocabulary in REQ-EVENT-001.
+    retry_of, operation_id, outcome, usage and wake_at. Preserve issue and PR together once linked.
+    Identity is (run_id, seq), ordered by file position. Use the field names and event vocabulary in REQ-EVENT-001.
     Link each quota wait to its interrupted attempt and scheduled wake time.
 - id: POST-02
   description: Record start, decision including idle and skipped work, claim, role start/end, retry,
