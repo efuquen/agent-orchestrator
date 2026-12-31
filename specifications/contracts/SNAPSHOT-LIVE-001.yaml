@@ -1,5 +1,5 @@
 id: SNAPSHOT-LIVE-001
-version: 1
+version: 2
 title: Explain the next milestone action without writes
 status: draft
 domain: snapshot
@@ -13,30 +13,66 @@ traces:
   REQ-SNAPSHOT-001/B-02:
   - INV-01
   - ERR-01
+  REQ-SNAPSHOT-001/B-03: [POST-02]
+  REQ-SNAPSHOT-001/B-04: [PRE-02, INV-02, ERR-02]
+  REQ-SNAPSHOT-001/B-05: [POST-03, ERR-01, ERR-02]
 description: Operators can compare a proposed action with live GitHub before enabling execution.
 preconditions:
 - id: PRE-01
   description: Use validated identities and an explicit repository and milestone with --dry-run.
+- id: PRE-02
+  description: >-
+    For every linked open PR read applicable rules and classic branch protection
+    on its base using the reviewer/planner. The initial sandbox supports classic
+    protection with a nonempty required check list and no additional rulesets.
+    Read check runs and commit statuses for the exact current head.
 postconditions:
 - id: POST-01
   description: >-
     Read all pages of issues, linked PRs, labels, reviews, heads and required checks. Report
     scope, actors, selected target and reason or why idle. Apply merge, review, revise, implement
     priority in that order.
+- id: POST-02
+  description: >-
+    After collecting all pages rank eligible open work by action then ascending
+    numeric PR or issue number. Merge requires approved state and the latest
+    non-dismissed independent reviewer decision approving this head with no blockers.
+    Review requires awaiting-review. Revise needs a needs-revision PR even if CI
+    is red. Implement requires a ready milestone issue without an open linked PR.
+    Skip in-progress and needs-human items. Never infer approval from a label alone.
+- id: POST-03
+  description: >-
+    Exit 0 and write one newline-terminated JSON object with exactly repository
+    (owner/name string), milestone (number), actors (implementer and reviewer_planner
+    numeric bot IDs), action, target and reason. Use action/reason pairs merge/approved,
+    review/awaiting_review, revise/needs_revision or implement/ready. Target is the
+    PR number except for implement which uses the issue number. With no eligible
+    action use idle, null target and checks_blocked if checks alone blocked any
+    candidate, otherwise no_eligible_work. Idle never declares completion.
 invariants:
 - id: INV-01
   description: >-
     No GitHub writes, worktrees or agent launches. Offline preview modes never load live credentials
     or contact GitHub.
+- id: INV-02
+  description: >-
+    For merge and review match each required context and its source App when pinned.
+    Require the latest attempt per matching source on this head to be successful.
+    If both a status and a check share a required name require both to pass.
+    Missing, ambiguous, pending or non-success results exclude this PR from
+    review and merge only. Never reuse an earlier success after a rerun starts.
 errors:
 - id: ERR-01
   description: Incomplete reads or incompatible state labels.
   behavior: >-
-    Return a diagnostic and no proposed action. Missing, pending or failed required checks exclude
-    the PR from review and merge.
+    Exit nonzero with empty stdout and a sanitized stderr diagnostic naming
+    the failed read or conflicting item. Never select from partial results.
+- id: ERR-02
+  description: Unreadable, empty or unsupported protection policy or head changed during collection.
+  behavior: Exit nonzero with empty stdout and a sanitized stderr diagnostic identifying the PR and cause.
 side_effects:
 - Read GitHub only.
-related: []
+related: [ACTOR-LIVE-001, REVIEW-LIVE-001]
 verification:
   required:
   - unit

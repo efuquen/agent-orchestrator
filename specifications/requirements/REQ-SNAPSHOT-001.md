@@ -1,6 +1,6 @@
 ---
 id: REQ-SNAPSHOT-001
-version: 1
+version: 2
 title: Explain the next milestone action without writes
 status: draft
 scope: M2.0 sandbox
@@ -13,9 +13,30 @@ obligations:
     priority in that order.
   B-02: >-
     No GitHub writes, worktrees or agent launches. Offline preview modes never load live credentials
-    or contact GitHub. Return a diagnostic and no proposed action. Missing, pending or failed
+    or contact GitHub. On incomplete reads or conflicting states return a diagnostic and no proposed action. Missing, pending or failed
     required checks exclude the PR from review and merge.
+  B-03: Select the lowest eligible number within the highest priority action across all pages.
+  B-04: >-
+    Discover required checks for each PR base. Require passing results on the current
+    head for review and merge. Distinguish an unknown policy from a known unmet check.
+  B-05: Emit one JSON decision on success, including idle. On error leave stdout empty.
 acceptance:
+- covers: [B-03, B-05]
+  given: ready issues 9 and 2 in either page order and no PRs
+  when: dry-run completes
+  then: exit 0 with action implement, target 2 and reason ready
+- covers: [B-04, B-05]
+  given: only approved PR 8 with required build passing on old head A and pending on current head B
+  when: dry-run completes
+  then: exit 0 with action idle, null target and reason checks_blocked
+- covers: [B-04, B-05]
+  given: ready issue 2 and PR 8 whose base protection cannot be read
+  when: dry-run attempts policy discovery
+  then: exit nonzero with empty stdout and a policy diagnostic on stderr
+- covers: [B-01, B-04]
+  given: approved PR 8 has a failed required build and issue 2 is ready
+  when: all pages and policies are readable
+  then: select implement issue 2 without mutations
 - covers:
   - B-01
   given: ready issue 1 and approved PR 2 with passing checks on page two

@@ -6,32 +6,16 @@
 | --- | --- | --- | --- |
 | [1.0](https://github.com/efuquen/agent-orchestrator/milestone/1) | Test scheduling and generate agent contracts | Complete | [#4](https://github.com/efuquen/agent-orchestrator/issues/4) |
 | [1.5](https://github.com/efuquen/agent-orchestrator/milestone/2) | Inspect role prompts and rehearse a milestone offline | Complete | [#5](https://github.com/efuquen/agent-orchestrator/issues/5) |
-| [1.6](https://github.com/efuquen/agent-orchestrator/milestone/3) | Validate planner, implementer and reviewer reports offline | Current | [#6](https://github.com/efuquen/agent-orchestrator/issues/6) |
-| [2.0](https://github.com/efuquen/agent-orchestrator/milestone/4) | Connect isolated agents and GitHub in a sandbox | Planned | [#7](https://github.com/efuquen/agent-orchestrator/issues/7) |
+| [1.6](https://github.com/efuquen/agent-orchestrator/milestone/3) | Validate planner, implementer and reviewer reports offline | Complete | [#6](https://github.com/efuquen/agent-orchestrator/issues/6) |
+| [2.0](https://github.com/efuquen/agent-orchestrator/milestone/4) | Connect isolated agents and GitHub in a sandbox | Current | [#7](https://github.com/efuquen/agent-orchestrator/issues/7) |
 | [3.0](https://github.com/efuquen/agent-orchestrator/milestone/5) | Recover an unattended run across a restart | Planned | [#8](https://github.com/efuquen/agent-orchestrator/issues/8) |
 
-## Current milestone · 1.6
+## Current milestone · 2.0
 
-Check the [agent response contracts](docs/agent-contracts.md) against
-[REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md) and
-[OUTPUT-JSON-001](specifications/contracts/OUTPUT-JSON-001.yaml).
-The [1.6 tracker](https://github.com/efuquen/agent-orchestrator/issues/6) records acceptance criteria
-and links to the implementation PR. GitHub remains the source of execution state.
-
-### Maintainer trial
-
-From the repository root with stable Rust installed, run the planner check.
-
-```sh
-echo '{"schema_version":"1","milestone_complete":false,"new_issues":[]}' |
-  cargo run --locked -- --validate-output planner
-```
-
-Expect a valid report. Remove `schema_version` and repeat. The command should
-exit nonzero. Record observations and the revision in the tracker separately
-from automated checks.
-
-## M2.0 sandbox plan
+The [sandbox tracker](https://github.com/efuquen/agent-orchestrator/issues/7)
+starts with read-only scheduling. Verify identity and role routing against
+fixtures in #11, then compare a live recommendation with GitHub in #12.
+Reserve proof of actual write attribution for #19.
 
 [Decision #10](https://github.com/efuquen/agent-orchestrator/issues/10) selected
 [two private GitHub Apps](docs/github-apps.md). Start with #11 to verify
@@ -53,10 +37,11 @@ maintainer. Role annotations explain comments but cannot authenticate them.
 ### First maintainer trial after #12
 
 Use a disposable repository with one ready issue, a trusted TOML configuration
-and two provisioned automation identities. Run the planned `--dry-run` and
+and two provisioned automation identities. Use the [draft live profile](docs/github-apps.md#draft-live-profile) and grant read access to branch protection. Run the planned
+`cargo run --locked -- --config /trusted/sandbox.toml --dry-run` and
 compare both reported actors and the selected issue with GitHub. Expect no
-writes or agent launches. Repeat with two credentials for the same account,
-then with a personal credential. Both attempts must fail before scheduling.
+writes or agent launches. Repeat with the same App in both roles,
+then with a personal credential in place of a key. Both attempts must fail before scheduling.
 Record the revision, observed results, real and simulated inputs, and feedback
 in #12 separately from automated checks. Reserve the full write trial for #19.
 
@@ -64,8 +49,27 @@ in #12 separately from automated checks. Reserve the full write trial for #19.
 
 - [1.0 scheduler](https://github.com/efuquen/agent-orchestrator/pull/1) and
   [1.5 previews](https://github.com/efuquen/agent-orchestrator/pull/2) are merged.
+- [1.6 agent contracts](https://github.com/efuquen/agent-orchestrator/pull/3) merged.
+  [Tracker #6](https://github.com/efuquen/agent-orchestrator/issues/6) records verification of
+  [REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md) and
+  [OUTPUT-JSON-001](specifications/contracts/OUTPUT-JSON-001.yaml).
 - [2.0 adapter plan](README.md#m2--connect-adapters-in-a-sandbox)
 - [3.0 deployment plan](README.md#m3--verify-unattended-operation)
+
+## M1.6 maintainer trial
+
+See the [agent response contracts](docs/agent-contracts.md).
+
+From the repository root with stable Rust installed, run the planner check.
+
+```sh
+echo '{"schema_version":"1","milestone_complete":false,"new_issues":[]}' |
+  cargo run --locked -- --validate-output planner
+```
+
+Expect a valid report. Remove `schema_version` and repeat. The command should
+exit nonzero. Record observations and the revision in the tracker separately
+from automated checks.
 
 ## M1.5 maintainer trial
 
