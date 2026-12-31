@@ -1,0 +1,60 @@
+id: STATUS-LIVE-001
+version: 1
+title: Show live scheduler status, work and quota waits
+status: draft
+domain: status
+criticality: critical
+requirements:
+- REQ-STATUS-001
+traces:
+  REQ-STATUS-001/B-01:
+  - PRE-01
+  - POST-01
+  - INV-01
+  REQ-STATUS-001/B-02:
+  - ERR-01
+  - INV-01
+  REQ-STATUS-001/B-03:
+  - POST-02
+description: Operators can distinguish active work, idle polling, quota sleep and stale observations.
+preconditions:
+- id: PRE-01
+  description: Read one scope from --state-dir PATH (default current directory). Reject mixed scopes.
+    For the selected repository and milestone read the latest local observation from the
+    single scheduler. No GitHub credentials or remote refresh from status.
+postconditions:
+- id: POST-01
+  description: Publish an observation at every state change and at least every 15 seconds including
+    during agent execution and quota sleep. status shows run ID, UTC observation time, state and elapsed
+    seconds since that state began, role, harness, issue, PR, round, retry count, reason and next
+    UTC wake when applicable. Clear previous work fields on idle. Show last progress time separately
+    from heartbeat. Late updates from superseded runs cannot replace current state.
+- id: POST-02
+  description: Report ready and in-progress issue counts, merged PR count and needs-human issue and
+    PR counts from the last complete scoped GitHub read, with its UTC time. Deduplicate by kind and
+    number. On a failed refresh mark counts unavailable. Only subsequent successful refresh restores
+    them.
+invariants:
+- id: INV-01
+  description: States are running, idle, waiting_quota, needs_human, stopped and failed. Use QUOTA-LIVE-001
+    wake times. A heartbeat proves scheduler contact only. Only stopped and failed are terminal. Terminal observations persist until a newer
+    run. No writes or agent launches from status.
+errors:
+- id: ERR-01
+  description: Missing, corrupt or future observation, or a nonterminal observation older than 60
+    seconds.
+  behavior: Return unknown for invalid or missing data and stale for age strictly greater than 60
+    seconds. Exit nonzero and show last trustworthy time if known. Never infer a crash or completion.
+    A fresh observation supersedes stale state.
+side_effects:
+- Scheduler atomically replaces one protected local status snapshot alongside the journal using the
+  same redaction rules. The operator command only reads it.
+related:
+- EVENT-LIVE-001
+- SNAPSHOT-LIVE-001
+- QUOTA-LIVE-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

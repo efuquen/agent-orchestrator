@@ -1,0 +1,58 @@
+id: HISTORY-LIVE-001
+version: 1
+title: Follow events and query run history and provider usage
+status: draft
+domain: history
+criticality: critical
+requirements:
+- REQ-HISTORY-001
+traces:
+  REQ-HISTORY-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-HISTORY-001/B-02:
+  - POST-02
+  - INV-01
+  REQ-HISTORY-001/B-03:
+  - ERR-01
+  - INV-01
+description: Operators can trace an issue across runs or isolate one run and quantify its cost in
+  attempts and reported tokens.
+preconditions:
+- id: PRE-01
+  description: Read one scope from --state-dir PATH (default current directory). Reject mixed scopes.
+    Read the selected repository and milestone journal as a local operator. Require exactly
+    one positive issue number or exact run ID for history. No credentials, agent launches, GitHub
+    requests or writes.
+postconditions:
+- id: POST-01
+  description: history --issue N matches the numeric issue field across runs including linked PR events.
+    history --run ID selects that invocation. Show ordered UTC events with role, target, reason, outcome
+    and unresolved intents. logs --follow emits existing complete records then each newly completed
+    line once until interrupted. No matches yield an empty result and exit 0.
+- id: POST-02
+  description: Within the filter group by role and harness. Count distinct started attempt IDs and
+    the subset with retry_of. Sum each reported nonnegative input and output token count once per
+    attempt. Report missing counts per dimension and mark partial totals. All missing means unknown.
+    Ignore identical duplicates and reject conflicting reports.
+invariants:
+- id: INV-01
+  description: Validate the event allowlist before rendering. Never echo raw lines. Preserve append
+    order across clock changes. Deduplicate by run and sequence before aggregation. A terminal event
+    is required for a completed run.
+errors:
+- id: ERR-01
+  description: Missing file, unsupported version, malformed record, sequence gap, conflicting duplicate
+    or truncated last line.
+  behavior: Show only verified records with a sanitized gap diagnostic and nonzero exit. Mark totals
+    incomplete. A follower waits for the final newline while the writer remains active. Reject invalid
+    filters before reading.
+side_effects:
+- Read local history only.
+related:
+- EVENT-LIVE-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

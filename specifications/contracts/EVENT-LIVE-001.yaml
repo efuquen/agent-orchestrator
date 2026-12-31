@@ -1,0 +1,58 @@
+id: EVENT-LIVE-001
+version: 1
+title: Record redacted scheduler events by run
+status: draft
+domain: event
+criticality: critical
+requirements:
+- REQ-EVENT-001
+traces:
+  REQ-EVENT-001/B-01:
+  - PRE-01
+  - POST-01
+  - POST-02
+  REQ-EVENT-001/B-02:
+  - INV-01
+  REQ-EVENT-001/B-03:
+  - ERR-01
+  - POST-02
+description: Operators can reconstruct decisions and attempted effects without exposing private inputs.
+preconditions:
+- id: PRE-01
+  description: One live scheduler owns the repository lock. Use one scheduler-only append-only JSONL
+    file per repository and milestone outside checkouts and agent mounts. Reject symlinks or shared
+    access. Offline previews and --dry-run never open or modify the journal.
+postconditions:
+- id: POST-01
+  description: Append one UTF-8 object per line. Require version 1, UTC RFC3339 time, repository,
+    milestone number, fresh opaque run_id per invocation, contiguous seq starting at 1 per run, role,
+    event and reason code. Use nullable issue, pr, head SHA, round, harness, actor_id, attempt_id,
+    retry_of, operation_id, outcome and usage. Preserve issue and PR together once linked. Identity
+    is (run_id, seq), ordered by file position. Use the field names and event vocabulary in REQ-EVENT-001.
+    Link each quota wait to its interrupted attempt and scheduled wake time.
+- id: POST-02
+  description: Record start, decision including idle and skipped work, claim, role start/end, retry,
+    quota wait/resume, GitHub write intent/result, escalation, error and stop. Instrument each adapter
+    as delivered. Flush intent with stable operation ID before each effect and append confirmed, failed
+    or unknown result afterward. Correlate attempts by unique ID, retries by prior ID, and usage by
+    nullable input/output token counts. Never infer success from intent.
+invariants:
+- id: INV-01
+  description: Allow only validated typed fields, bounded enums and verified identifiers. Exclude
+    credentials, prompts, arbitrary text, paths, payloads, workflow content and raw errors before
+    serialization or diagnostics. GitHub alone authorizes reconciliation. No log reader can trigger
+    a transition.
+errors:
+- id: ERR-01
+  description: Unsafe storage or append failure before dispatch, or loss of a result after dispatch.
+  behavior: Report a sanitized recording error on stderr and stop new dispatches. Preserve prior lines,
+    report an uncertain effect as unresolved and reconcile against GitHub before any retry. Never
+    repeat a write to repair history.
+side_effects:
+- Append protected local events only.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

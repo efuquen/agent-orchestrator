@@ -60,7 +60,7 @@ failure: >-
   the local CLI session.
 non_goals:
 - Unattended multi-host deployment
-dependencies: []
+dependencies: [REQ-EVENT-001]
 open_decisions: []
 ---
 

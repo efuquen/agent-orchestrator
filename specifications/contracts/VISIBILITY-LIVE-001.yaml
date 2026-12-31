@@ -1,0 +1,62 @@
+id: VISIBILITY-LIVE-001
+version: 1
+title: Track milestone progress and human escalations on GitHub
+status: draft
+domain: visibility
+criticality: critical
+requirements:
+- REQ-VISIBILITY-001
+traces:
+  REQ-VISIBILITY-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-VISIBILITY-001/B-02:
+  - POST-02
+  - INV-01
+  REQ-VISIBILITY-001/B-03:
+  - ERR-01
+  - INV-01
+description: Maintainers can find active work, follow a run and see who needs to intervene from GitHub.
+preconditions:
+- id: PRE-01
+  description: Use a maintainer-configured GitHub Project with repository auto-add for issues and
+    PRs, milestone filter and label-based views. Verify both actors before publishing. The scheduler
+    uses only the reviewer/planner installation for summary and escalation writes.
+postconditions:
+- id: POST-01
+  description: Map ready, in-progress, awaiting-review, needs-revision, approved and needs-human labels
+    to saved project views. Show merged PRs by merged state. On validated state changes reconcile
+    one scheduler-owned summary issue per repository and milestone, outside the tracked milestone
+    with no work labels. Include UTC update time, run ID, scoped counts, item links and blocked work.
+    Skip updates when only the observation time changed. Summary writes never trigger another summary refresh.
+- id: POST-02
+  description: On entry to needs-human apply the existing label and post one sanitized comment with
+    role, scheduler, run ID, work link, reason code and requested decision. Key by repository, item
+    kind and number, and triggering incident ID from authenticated history. Re-entry after resolution
+    is a new incident. Re-read author ID and key before retry across runs.
+invariants:
+- id: INV-01
+  description: Use authenticated authorship and stable scope keys. Never edit human records or trust
+    copied text. Project views are advisory. Exclude summary metadata from planning and scheduling.
+    Never publish local logs, private inputs or credentials. No Projects write token, dry-run writes
+    or external alerts.
+errors:
+- id: ERR-01
+  description: Ambiguous summary ownership, incomplete reads, lost acknowledgement or a denied publication.
+  behavior: Report degraded visibility locally. Reconcile verified records before retry and stop the
+    affected write if uncertain. Never replay implementation, clear an escalation or declare success
+    because of a reporting failure.
+side_effects:
+- Scheduler creates or updates one summary issue and posts escalation comments. Maintainer configures
+  Project views.
+related:
+- EVENT-LIVE-001
+- ACTOR-LIVE-001
+- CLAIM-LIVE-001
+- REVIEW-LIVE-001
+- PLAN-LIVE-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation
