@@ -1,6 +1,6 @@
 ---
 id: REQ-TRIAL-001
-version: 1
+version: 2
 title: Demonstrate the complete sandbox lifecycle
 status: draft
 scope: M2.0 sandbox
@@ -14,7 +14,16 @@ obligations:
     Keep the trial separate from automated checks. Label simulated failures and real operations
     explicitly. Redact credentials and private inputs. Stop the trial, record the discrepancy
     and leave acceptance open.
+  B-03: Reconstruct a run across local observations and authenticated GitHub records.
 acceptance:
+- covers: [B-03]
+  given: run R1 pauses while reviewing PR 8 and resumes before merge
+  when: the maintainer compares status, history, project views and the milestone summary
+  then: the wait and retry explain the gap and the same PR links to one confirmed merge
+- covers: [B-03]
+  given: R1 has a missing journal result or duplicate escalation for one incident
+  when: evidence is reviewed
+  then: document the discrepancy and leave acceptance open
 - covers:
   - B-01
   given: a disposable issue and two verified bots
@@ -35,6 +44,9 @@ non_goals:
 - Unattended multi-host deployment
 dependencies:
 - REQ-PLAN-001
+- REQ-HISTORY-001
+- REQ-STATUS-001
+- REQ-VISIBILITY-001
 open_decisions: []
 ---
 

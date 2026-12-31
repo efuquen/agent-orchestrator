@@ -1,5 +1,5 @@
 id: TRIAL-LIVE-001
-version: 1
+version: 2
 title: Demonstrate the complete sandbox lifecycle
 status: draft
 domain: trial
@@ -13,6 +13,7 @@ traces:
   REQ-TRIAL-001/B-02:
   - INV-01
   - ERR-01
+  REQ-TRIAL-001/B-03: [POST-02, INV-01, ERR-01]
 description: >-
   Maintainers can inspect evidence of an end-to-end run before considering unattended deployment.
 preconditions:
@@ -25,6 +26,12 @@ postconditions:
   description: >-
     Capture links and observed actors for dry run, claim, PR, requested revision, new head,
     approval, squash merge, closure and bounded planning.
+- id: POST-02
+  description: >-
+    Compare status during a quota pause and history by issue and run against verified
+    actors, links, revision rounds and the single merge. Check usage completeness,
+    Project views and the summary. Replay one escalation on a separate disposable
+    item and verify one comment. Record sanitized discrepancies without publishing logs.
 invariants:
 - id: INV-01
   description: >-
@@ -36,7 +43,7 @@ errors:
   behavior: Stop the trial, record the discrepancy and leave acceptance open.
 side_effects:
 - Exercise the disposable repository.
-related: []
+related: [HISTORY-LIVE-001, STATUS-LIVE-001, VISIBILITY-LIVE-001]
 verification:
   required:
   - unit

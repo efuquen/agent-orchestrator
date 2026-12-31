@@ -70,7 +70,7 @@ errors:
     Never log key contents, tokens, authorization headers or raw authentication responses.
 side_effects:
 - Read identity metadata and mint scoped installation tokens. Preflight never mutates repository state.
-related: []
+related: [EVENT-LIVE-001]
 verification:
   required:
   - unit

@@ -7,32 +7,72 @@
 | [1.0](https://github.com/efuquen/agent-orchestrator/milestone/1) | Test scheduling and generate agent contracts | Complete | [#4](https://github.com/efuquen/agent-orchestrator/issues/4) |
 | [1.5](https://github.com/efuquen/agent-orchestrator/milestone/2) | Inspect role prompts and rehearse a milestone offline | Complete | [#5](https://github.com/efuquen/agent-orchestrator/issues/5) |
 | [1.6](https://github.com/efuquen/agent-orchestrator/milestone/3) | Validate planner, implementer and reviewer reports offline | Complete | [#6](https://github.com/efuquen/agent-orchestrator/issues/6) |
-| [2.0](https://github.com/efuquen/agent-orchestrator/milestone/4) | Connect isolated agents and GitHub in a sandbox | Current | [#7](https://github.com/efuquen/agent-orchestrator/issues/7) |
+| [2.0](https://github.com/efuquen/agent-orchestrator/milestone/4) | Run and monitor isolated agents in a GitHub sandbox | Current | [#7](https://github.com/efuquen/agent-orchestrator/issues/7) |
 | [3.0](https://github.com/efuquen/agent-orchestrator/milestone/5) | Recover an unattended run across a restart | Planned | [#8](https://github.com/efuquen/agent-orchestrator/issues/8) |
 
 ## Current milestone · 2.0
 
 The [sandbox tracker](https://github.com/efuquen/agent-orchestrator/issues/7)
-starts with read-only scheduling. Verify identity and role routing against
+starts with a redacted event journal in #22. Verify identity and role routing against
 fixtures in #11, then compare a live recommendation with GitHub in #12.
 Reserve proof of actual write attribution for #19.
 
 [Decision #10](https://github.com/efuquen/agent-orchestrator/issues/10) selected
-[two private GitHub Apps](docs/github-apps.md). Start with #11 to verify
+[two private GitHub Apps](docs/github-apps.md). Use #11 to verify
 the implementer and reviewer/planner identities independently of the
 maintainer. Role annotations explain comments but cannot authenticate them.
 
 | Delivery issue | Draft requirement | Draft contract |
 | --- | --- | --- |
+| [#22](https://github.com/efuquen/agent-orchestrator/issues/22) Record redacted scheduler events by run | [REQ-EVENT-001](specifications/requirements/REQ-EVENT-001.md) | [EVENT-LIVE-001](specifications/contracts/EVENT-LIVE-001.yaml) |
 | [#11](https://github.com/efuquen/agent-orchestrator/issues/11) Distinguish agent activity from maintainer activity | [REQ-ACTOR-001](specifications/requirements/REQ-ACTOR-001.md) | [ACTOR-LIVE-001](specifications/contracts/ACTOR-LIVE-001.yaml) |
 | [#12](https://github.com/efuquen/agent-orchestrator/issues/12) Explain the next milestone action without writes | [REQ-SNAPSHOT-001](specifications/requirements/REQ-SNAPSHOT-001.md) | [SNAPSHOT-LIVE-001](specifications/contracts/SNAPSHOT-LIVE-001.yaml) |
+| [#23](https://github.com/efuquen/agent-orchestrator/issues/23) Follow events and query run history and provider usage | [REQ-HISTORY-001](specifications/requirements/REQ-HISTORY-001.md) | [HISTORY-LIVE-001](specifications/contracts/HISTORY-LIVE-001.yaml) |
 | [#13](https://github.com/efuquen/agent-orchestrator/issues/13) Recover claimed issues without duplicating work | [REQ-CLAIM-001](specifications/requirements/REQ-CLAIM-001.md) | [CLAIM-LIVE-001](specifications/contracts/CLAIM-LIVE-001.yaml) |
 | [#14](https://github.com/efuquen/agent-orchestrator/issues/14) Isolate implementation and revision worktrees | [REQ-TREE-001](specifications/requirements/REQ-TREE-001.md) | [TREE-LIVE-001](specifications/contracts/TREE-LIVE-001.yaml) |
 | [#15](https://github.com/efuquen/agent-orchestrator/issues/15) Run isolated Codex and agy roles | [REQ-HARNESS-001](specifications/requirements/REQ-HARNESS-001.md) | [HARNESS-LIVE-001](specifications/contracts/HARNESS-LIVE-001.yaml) |
 | [#16](https://github.com/efuquen/agent-orchestrator/issues/16) Resume the interrupted role after quota exhaustion | [REQ-QUOTA-001](specifications/requirements/REQ-QUOTA-001.md) | [QUOTA-LIVE-001](specifications/contracts/QUOTA-LIVE-001.yaml) |
+| [#24](https://github.com/efuquen/agent-orchestrator/issues/24) Show live scheduler status, work and quota waits | [REQ-STATUS-001](specifications/requirements/REQ-STATUS-001.md) | [STATUS-LIVE-001](specifications/contracts/STATUS-LIVE-001.yaml) |
 | [#17](https://github.com/efuquen/agent-orchestrator/issues/17) Gate revisions and squash merges on the reviewed head | [REQ-REVIEW-001](specifications/requirements/REQ-REVIEW-001.md) | [REVIEW-LIVE-001](specifications/contracts/REVIEW-LIVE-001.yaml) |
 | [#18](https://github.com/efuquen/agent-orchestrator/issues/18) Replay post-merge planning safely within the ready limit | [REQ-PLAN-001](specifications/requirements/REQ-PLAN-001.md) | [PLAN-LIVE-001](specifications/contracts/PLAN-LIVE-001.yaml) |
+| [#25](https://github.com/efuquen/agent-orchestrator/issues/25) Track milestone progress and human escalations on GitHub | [REQ-VISIBILITY-001](specifications/requirements/REQ-VISIBILITY-001.md) | [VISIBILITY-LIVE-001](specifications/contracts/VISIBILITY-LIVE-001.yaml) |
 | [#19](https://github.com/efuquen/agent-orchestrator/issues/19) Demonstrate the complete sandbox lifecycle | [REQ-TRIAL-001](specifications/requirements/REQ-TRIAL-001.md) | [TRIAL-LIVE-001](specifications/contracts/TRIAL-LIVE-001.yaml) |
+
+### Observability and run history
+
+GitHub owns work state. The local journal explains what the scheduler tried,
+including waits and failures that leave labels unchanged. Neither history nor
+the status snapshot can authorize a retry. M2 needs no database or web service.
+
+- #22 → #11 → #12 establishes event recording before live credentials.
+  Add events with each adapter through #18. Dry runs leave the journal untouched.
+- #22 → #23 enables local history independently of live access.
+- #22 + #12 + #16 → #24 makes quota waits and stale observations visible.
+- #22 + #11 + #13 + #17 + #18 → #25 exposes work through a maintainer-configured
+  GitHub Project, one summary issue and deduplicated escalation comments.
+- #18 + #23 + #24 + #25 → #19 verifies the run against GitHub.
+
+### First observability trial after #23
+
+Use two synthetic runs sharing issue 4 in a private test journal. Run the
+planned commands below in the fixture directory. Each local reader takes
+an optional `--state-dir PATH` pointing to a single scope and defaults to the
+current directory. Readers never search parent directories or load credentials. Append a split line
+while following. Expect one event only after the newline, no secret sentinel,
+and partial usage totals when a provider omits counts.
+
+```sh
+agent-orchestrator history --issue 4
+agent-orchestrator history --run R1
+agent-orchestrator logs --follow
+```
+
+After #24, run `agent-orchestrator status` during simulated review quota sleep.
+Check the wake time and unchanged GitHub labels. Stop heartbeats for 61 seconds
+and expect stale status. In #19 compare the run timeline, board, summary and
+escalations against actual GitHub actors and links. Record revision, observed
+results, simulated inputs and feedback separately from automated checks.
+External alerts, watchdogs and long-term analytics are outside M2.
 
 ### First maintainer trial after #12
 
