@@ -36,8 +36,8 @@ The live adapter is planned in #11 and #12. Offline previews need no setup.
 | Issues | Read | Read | Read and write |
 | Checks and Commit statuses | Read | Read | Read |
 
-Use Actions read only for CI logs and Administration read only if the
-adapter queries classic branch protection. Leave other permissions unset.
+For #12 grant Administration read to the reviewer/planner for classic
+branch protection discovery. Use Actions read only for CI logs. Leave other permissions unset.
 Approve expanded permissions on the installations only for the write trial.
 The reviewer needs Contents write for merges. Limit each token to its task.
 Do not grant bypass rights. Protect the base branch with independent approval
@@ -56,3 +56,46 @@ never authorize a transition.
 See GitHub's [registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app),
 [installation authentication](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)
 and [merge permissions](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request).
+
+## Draft live profile
+
+The planned command is `cargo run --locked -- --config /trusted/sandbox.toml --dry-run`.
+This synthetic example defines the required live fields. Use separate
+scheduler-owned files outside the checkout. Offline profiles stay unchanged.
+
+```toml
+repository = "example/sandbox"
+milestone = 4
+maintainer_id = 10
+
+[implementer]
+app_id = 101
+installation_id = 201
+bot_id = 20
+key_path = "/trusted/implementer.pem"
+
+[reviewer_planner]
+app_id = 102
+installation_id = 202
+bot_id = 30
+key_path = "/trusted/reviewer.pem"
+```
+
+Use the milestone number in the repository URL. Pin the numeric bot user
+ID separately for each App. The scheduler verifies the App with its key,
+uses the returned slug to resolve the bot and compares the numeric ID.
+The installation must belong to that App and grant the named repository.
+A personal CLI login cannot supply missing credentials.
+
+For the first trial use a base branch with classic protection, at least
+one required check and no additional rulesets. An unreadable policy stops
+selection. A known required check awaiting a result blocks that PR only.
+For a single ready issue the proposed stdout is one JSON line.
+
+```json
+{"repository":"example/sandbox","milestone":4,"actors":{"implementer":20,"reviewer_planner":30},"action":"implement","target":1,"reason":"ready"}
+```
+
+See [identity preflight](../specifications/contracts/ACTOR-LIVE-001.yaml)
+and [dry-run decisions](../specifications/contracts/SNAPSHOT-LIVE-001.yaml)
+for the draft behavior and failure cases.
