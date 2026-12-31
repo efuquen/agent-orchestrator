@@ -1,6 +1,10 @@
 # Developing agent-orchestrator
 
-Use stable Rust with rustfmt and Clippy. Start from the repository root.
+## Local setup
+
+Use stable Rust with rustfmt and Clippy. From the repository root, run
+`cargo build --locked` to build the CLI with the committed dependency versions.
+
 For the same engineering workflow used to build M1.5, keep a trusted
 [dev-plugin checkout](https://github.com/efuquen/dev-plugin) beside this
 repository. We tested revision `7439a87f59150884099e927654f253910b5049f7`.
@@ -42,6 +46,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 cargo build --locked --release
+git diff --check
 ```
 
 When schemas change, run `cargo run --locked -- --emit-schemas` twice and
@@ -50,3 +55,11 @@ compare outputs. For branch coverage use nightly Rust with llvm-tools and
 lines and branches against the plugin's verification matrix. Report gaps.
 Before handoff, run the [offline examples](README.md) against a real plugin
 checkout when available and identify which dependencies were simulated.
+
+## Definition of done
+
+- [ ] Requirements, contracts, CLI behavior, tests and examples agree.
+- [ ] For behavior changes, record the failing test and its passing result after the fix.
+- [ ] Record check results, changed-code coverage and any gaps or exceptions.
+- [ ] Confirm generated schemas are current and reproducible.
+- [ ] Review the diff for unintended dependency, permission or architecture changes.
