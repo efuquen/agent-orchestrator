@@ -31,6 +31,35 @@ Expect a valid report. Remove `schema_version` and repeat. The command should
 exit nonzero. Record observations and the revision in the tracker separately
 from automated checks.
 
+## M2.0 sandbox plan
+
+[Decision #10](https://github.com/efuquen/agent-orchestrator/issues/10) selected
+[two private GitHub Apps](docs/github-apps.md). Start with #11 to verify
+the implementer and reviewer/planner identities independently of the
+maintainer. Role annotations explain comments but cannot authenticate them.
+
+| Delivery issue | Draft requirement | Draft contract |
+| --- | --- | --- |
+| [#11](https://github.com/efuquen/agent-orchestrator/issues/11) Distinguish agent activity from maintainer activity | [REQ-ACTOR-001](specifications/requirements/REQ-ACTOR-001.md) | [ACTOR-LIVE-001](specifications/contracts/ACTOR-LIVE-001.yaml) |
+| [#12](https://github.com/efuquen/agent-orchestrator/issues/12) Explain the next milestone action without writes | [REQ-SNAPSHOT-001](specifications/requirements/REQ-SNAPSHOT-001.md) | [SNAPSHOT-LIVE-001](specifications/contracts/SNAPSHOT-LIVE-001.yaml) |
+| [#13](https://github.com/efuquen/agent-orchestrator/issues/13) Recover claimed issues without duplicating work | [REQ-CLAIM-001](specifications/requirements/REQ-CLAIM-001.md) | [CLAIM-LIVE-001](specifications/contracts/CLAIM-LIVE-001.yaml) |
+| [#14](https://github.com/efuquen/agent-orchestrator/issues/14) Isolate implementation and revision worktrees | [REQ-TREE-001](specifications/requirements/REQ-TREE-001.md) | [TREE-LIVE-001](specifications/contracts/TREE-LIVE-001.yaml) |
+| [#15](https://github.com/efuquen/agent-orchestrator/issues/15) Run isolated Codex and agy roles | [REQ-HARNESS-001](specifications/requirements/REQ-HARNESS-001.md) | [HARNESS-LIVE-001](specifications/contracts/HARNESS-LIVE-001.yaml) |
+| [#16](https://github.com/efuquen/agent-orchestrator/issues/16) Resume the interrupted role after quota exhaustion | [REQ-QUOTA-001](specifications/requirements/REQ-QUOTA-001.md) | [QUOTA-LIVE-001](specifications/contracts/QUOTA-LIVE-001.yaml) |
+| [#17](https://github.com/efuquen/agent-orchestrator/issues/17) Gate revisions and squash merges on the reviewed head | [REQ-REVIEW-001](specifications/requirements/REQ-REVIEW-001.md) | [REVIEW-LIVE-001](specifications/contracts/REVIEW-LIVE-001.yaml) |
+| [#18](https://github.com/efuquen/agent-orchestrator/issues/18) Replay post-merge planning safely within the ready limit | [REQ-PLAN-001](specifications/requirements/REQ-PLAN-001.md) | [PLAN-LIVE-001](specifications/contracts/PLAN-LIVE-001.yaml) |
+| [#19](https://github.com/efuquen/agent-orchestrator/issues/19) Demonstrate the complete sandbox lifecycle | [REQ-TRIAL-001](specifications/requirements/REQ-TRIAL-001.md) | [TRIAL-LIVE-001](specifications/contracts/TRIAL-LIVE-001.yaml) |
+
+### First maintainer trial after #12
+
+Use a disposable repository with one ready issue, a trusted TOML configuration
+and two provisioned automation identities. Run the planned `--dry-run` and
+compare both reported actors and the selected issue with GitHub. Expect no
+writes or agent launches. Repeat with two credentials for the same account,
+then with a personal credential. Both attempts must fail before scheduling.
+Record the revision, observed results, real and simulated inputs, and feedback
+in #12 separately from automated checks. Reserve the full write trial for #19.
+
 ## Delivery notes
 
 - [1.0 scheduler](https://github.com/efuquen/agent-orchestrator/pull/1) and

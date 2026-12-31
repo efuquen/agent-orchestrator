@@ -1,0 +1,45 @@
+id: CLAIM-LIVE-001
+version: 1
+title: Recover claimed issues without duplicating work
+status: draft
+domain: claim
+criticality: critical
+requirements:
+- REQ-CLAIM-001
+traces:
+  REQ-CLAIM-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-CLAIM-001/B-02:
+  - INV-01
+  - ERR-01
+description: Operators can interrupt a run and resume the same issue safely.
+preconditions:
+- id: PRE-01
+  description: >-
+    Run one scheduler per sandbox repository. Acquire an exclusive local repository lock and
+    refresh the selected issue before mutation.
+postconditions:
+- id: POST-01
+  description: >-
+    Replace state:ready with state:in-progress before launch. Reconcile authenticated claim
+    history, deterministic issue branch and linked PR before replaying any uncertain write.
+invariants:
+- id: INV-01
+  description: >-
+    GitHub is the durable record. Reuse one branch and at most one open PR per issue. Persist
+    the revision round with the PR. Concurrent hosts are outside M2.
+errors:
+- id: ERR-01
+  description: Lock held, ambiguous ownership, conflicting links or unknown mutation outcome.
+  behavior: >-
+    Exit on lock contention. Re-read uncertain results before retry. Escalate ambiguity to a
+    human without starting more work.
+side_effects:
+- Update claims and PR metadata.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

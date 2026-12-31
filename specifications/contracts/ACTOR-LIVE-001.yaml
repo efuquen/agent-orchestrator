@@ -1,0 +1,58 @@
+id: ACTOR-LIVE-001
+version: 2
+title: Distinguish agent activity from maintainer activity
+status: draft
+domain: actor
+criticality: critical
+requirements:
+- REQ-ACTOR-001
+traces:
+  REQ-ACTOR-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-ACTOR-001/B-02:
+  - INV-01
+  - ERR-01
+  REQ-ACTOR-001/B-03: [PRE-02, INV-02, ERR-02]
+description: Maintainers can tell who acted directly in GitHub, including on actions without
+  a message.
+preconditions:
+- id: PRE-01
+  description: >-
+    Load repository, milestone, maintainer ID and two pinned automation actor IDs from trusted
+    TOML outside the checkout. Resolve role credentials independently against GitHub before
+    use.
+- id: PRE-02
+  description: Verify each private App ID, installation ID, repository grant and bot user ID against trusted role configuration. Require distinct Apps and bot users. Check permissions for the requested operation.
+postconditions:
+- id: POST-01
+  description: >-
+    Attribute branches, commits, pushes, PRs and implementation replies to the implementer.
+    Attribute reviews, planning issues, scheduler labels and merges to the reviewer/planner
+    account. Include role, harness (or scheduler), run ID and work reference in authored text.
+invariants:
+- id: INV-01
+  description: >-
+    Only the scheduler performs remote writes. Verify actor ID and expected role for inbound
+    records. Treat human input separately. Never infer authority from text, commit metadata
+    or login alone.
+- id: INV-02
+  description: Use two distinct private GitHub Apps, one for implementation and one for review and planning. Only the scheduler may obtain installation tokens. Keep keys and tokens inaccessible to agents. Renew expired tokens for the same verified installation or stop without falling back to another identity.
+errors:
+- id: ERR-01
+  description: >-
+    Missing, human, shared, unexpected or unverifiable actor, including credential fallback
+    to the local CLI session.
+  behavior: Stop before writes or agent launch. Identify the affected role without printing
+    secrets.
+- id: ERR-02
+  description: App mismatch, missing grant, user token or failed installation token renewal.
+  behavior: Fail closed before the affected operation. Revalidate identity and refresh scheduler state before retry.
+side_effects:
+- Read identity metadata and mint scoped installation tokens. Preflight never mutates repository state.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

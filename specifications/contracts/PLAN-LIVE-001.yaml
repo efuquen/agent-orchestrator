@@ -1,0 +1,45 @@
+id: PLAN-LIVE-001
+version: 1
+title: Replay post-merge planning safely within the ready limit
+status: draft
+domain: plan
+criticality: critical
+requirements:
+- REQ-PLAN-001
+traces:
+  REQ-PLAN-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-PLAN-001/B-02:
+  - INV-01
+  - ERR-01
+description: Maintainers receive bounded follow-up work after each merge without duplicates.
+preconditions:
+- id: PRE-01
+  description: Confirm a merged PR and refresh milestone work before applying a validated planner
+    intent.
+postconditions:
+- id: POST-01
+  description: >-
+    Record the plan and stable proposal keys by repository, milestone, merge SHA and proposal
+    index in authenticated GitHub records. Reconcile each creation by key before retry.
+invariants:
+- id: INV-01
+  description: >-
+    Count open state:ready issues in this milestone immediately before each creation. Fill available
+    slots in proposal order up to two. Never declare completion with open work.
+errors:
+- id: ERR-01
+  description: Uncertain creation, exhausted capacity or contradictory completion.
+  behavior: >-
+    Reconcile before replay. Defer excess work and reject false completion without closing the
+    milestone.
+side_effects:
+- Record plans and create issues.
+related:
+- OUTPUT-JSON-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

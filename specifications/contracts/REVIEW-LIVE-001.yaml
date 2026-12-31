@@ -1,0 +1,50 @@
+id: REVIEW-LIVE-001
+version: 1
+title: Gate revisions and squash merges on the reviewed head
+status: draft
+domain: review
+criticality: critical
+requirements:
+- REQ-REVIEW-001
+traces:
+  REQ-REVIEW-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-REVIEW-001/B-02:
+  - INV-01
+  - ERR-01
+description: >-
+  Maintainers can trust that only independently approved code reaches the sandbox base branch.
+preconditions:
+- id: PRE-01
+  description: >-
+    Load the linked PR, author, current head, round, required checks and latest non-dismissed
+    review by the pinned independent reviewer.
+postconditions:
+- id: POST-01
+  description: >-
+    Persist each blocker-driven revision once per reviewed head. Nits alone never require revision.
+    Squash merge only after independent approval on the same head, then reconcile linked issue
+    closure.
+invariants:
+- id: INV-01
+  description: >-
+    Recheck head and passing required checks immediately before approval and merge. Bind both
+    requests to the reviewed SHA. Require zero unresolved blockers and enforce branch protection.
+errors:
+- id: ERR-01
+  description: >-
+    Head changed, self-review, stale approval, incomplete checks or another revision requested
+    at the round limit.
+  behavior: >-
+    Withhold merge. Refresh changed work for review. At the limit set state:needs-human instead
+    of starting another revision.
+side_effects:
+- Submit reviews, update labels and merge.
+related:
+- OUTPUT-JSON-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation
