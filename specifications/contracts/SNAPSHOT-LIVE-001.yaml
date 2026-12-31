@@ -1,0 +1,44 @@
+id: SNAPSHOT-LIVE-001
+version: 1
+title: Explain the next milestone action without writes
+status: draft
+domain: snapshot
+criticality: critical
+requirements:
+- REQ-SNAPSHOT-001
+traces:
+  REQ-SNAPSHOT-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-SNAPSHOT-001/B-02:
+  - INV-01
+  - ERR-01
+description: Operators can compare a proposed action with live GitHub before enabling execution.
+preconditions:
+- id: PRE-01
+  description: Use validated identities and an explicit repository and milestone with --dry-run.
+postconditions:
+- id: POST-01
+  description: >-
+    Read all pages of issues, linked PRs, labels, reviews, heads and required checks. Report
+    scope, actors, selected target and reason or why idle. Apply merge, review, revise, implement
+    priority in that order.
+invariants:
+- id: INV-01
+  description: >-
+    No GitHub writes, worktrees or agent launches. Offline preview modes never load live credentials
+    or contact GitHub.
+errors:
+- id: ERR-01
+  description: Incomplete reads or incompatible state labels.
+  behavior: >-
+    Return a diagnostic and no proposed action. Missing, pending or failed required checks exclude
+    the PR from review and merge.
+side_effects:
+- Read GitHub only.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

@@ -1,0 +1,42 @@
+id: QUOTA-LIVE-001
+version: 1
+title: Resume the interrupted role after quota exhaustion
+status: draft
+domain: quota
+criticality: critical
+requirements:
+- REQ-QUOTA-001
+traces:
+  REQ-QUOTA-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-QUOTA-001/B-02:
+  - INV-01
+  - ERR-01
+description: Operators retain their claim and revision budget across provider pauses.
+preconditions:
+- id: PRE-01
+  description: >-
+    Classify sanitized Codex and agy failure fixtures separately from ordinary command failures.
+postconditions:
+- id: POST-01
+  description: >-
+    For a future reset wait until reset plus 60 seconds. Otherwise back off 5, 15, 30 then 60
+    minutes capped per consecutive quota failure. Reset the counter on success.
+invariants:
+- id: INV-01
+  description: >-
+    Leave labels and round untouched. Refresh GitHub before resuming the interrupted role. Never
+    repeat implementation for a paused review.
+errors:
+- id: ERR-01
+  description: Stale work after wake or ordinary failure without a quota signal.
+  behavior: Discard stale context and reschedule. Report ordinary failures without quota retries.
+side_effects:
+- Delay retries and refresh GitHub.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

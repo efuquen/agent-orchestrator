@@ -85,7 +85,7 @@ Command failures default to three retries after 1, 2, and 4 seconds.
 ### M2 · Connect adapters in a sandbox
 
 1. Add TOML configuration and a read-only `--dry-run` that reports the next
-   action for one milestone. Validate distinct bot identities. Reject conflicting
+   action for one milestone. Validate [two private GitHub Apps](docs/github-apps.md). Reject conflicting
    labels and treat absent or pending required checks as ineligible for merge.
 2. Implement GitHub writes and worktrees. Claim issues before starting work,
    reconcile interrupted claims on restart, and persist revision rounds in

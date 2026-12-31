@@ -1,0 +1,44 @@
+id: TRIAL-LIVE-001
+version: 1
+title: Demonstrate the complete sandbox lifecycle
+status: draft
+domain: trial
+criticality: critical
+requirements:
+- REQ-TRIAL-001
+traces:
+  REQ-TRIAL-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-TRIAL-001/B-02:
+  - INV-01
+  - ERR-01
+description: >-
+  Maintainers can inspect evidence of an end-to-end run before considering unattended deployment.
+preconditions:
+- id: PRE-01
+  description: >-
+    Use a disposable repository, distinct automation actors, both harnesses, required checks
+    and a ready issue. Record the tested revision.
+postconditions:
+- id: POST-01
+  description: >-
+    Capture links and observed actors for dry run, claim, PR, requested revision, new head,
+    approval, squash merge, closure and bounded planning.
+invariants:
+- id: INV-01
+  description: >-
+    Keep the trial separate from automated checks. Label simulated failures and real operations
+    explicitly. Redact credentials and private inputs.
+errors:
+- id: ERR-01
+  description: Unexpected actor, duplicate effect, stale approval or missing evidence.
+  behavior: Stop the trial, record the discrepancy and leave acceptance open.
+side_effects:
+- Exercise the disposable repository.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

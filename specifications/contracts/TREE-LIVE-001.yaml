@@ -1,0 +1,42 @@
+id: TREE-LIVE-001
+version: 1
+title: Isolate implementation and revision worktrees
+status: draft
+domain: tree
+criticality: critical
+requirements:
+- REQ-TREE-001
+traces:
+  REQ-TREE-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-TREE-001/B-02:
+  - INV-01
+  - ERR-01
+description: Contributors keep their checkout intact while the scheduler prepares or resumes
+  work.
+preconditions:
+- id: PRE-01
+  description: Resolve one verified issue claim and its remote base or existing PR head.
+postconditions:
+- id: POST-01
+  description: >-
+    Create a dedicated issue worktree from the recorded revision. Reuse the PR branch for revisions.
+    Remove only clean scheduler-owned worktrees after publication or completion.
+invariants:
+- id: INV-01
+  description: >-
+    Restrict implementation writes to its workspace and review to read-only inputs. Keep personal
+    git configuration, credential helpers and other workspaces inaccessible.
+errors:
+- id: ERR-01
+  description: Dirty, foreign or divergent worktree, or isolation unavailable.
+  behavior: Preserve files and stop for inspection without reset, push or deletion.
+side_effects:
+- Manage isolated local files.
+related: []
+verification:
+  required:
+  - unit
+  - integration
+  - mutation

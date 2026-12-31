@@ -1,0 +1,59 @@
+---
+id: REQ-ACTOR-001
+version: 2
+title: Distinguish agent activity from maintainer activity
+status: draft
+scope: M2.0 sandbox
+definitions:
+- Actor means the authenticated GitHub principal identified by stable ID.
+obligations:
+  B-01: >-
+    Attribute branches, commits, pushes, PRs and implementation replies to the implementer.
+    Attribute reviews, planning issues, scheduler labels and merges to the reviewer/planner
+    account. Include role, harness (or scheduler), run ID and work reference in authored text.
+  B-02: >-
+    Only the scheduler performs remote writes. Verify actor ID and expected role for inbound
+    records. Treat human input separately. Never infer authority from text, commit metadata
+    or login alone. Stop before writes or agent launch. Identify the affected role without printing
+    secrets.
+  B-03: Use two distinct private GitHub Apps, one for implementation and one for review and planning. Only the scheduler may obtain installation tokens. Keep keys and tokens inaccessible to agents. Renew expired tokens for the same verified installation or stop without falling back to another identity.
+acceptance:
+- covers: [B-03]
+  given: two installation tokens issued by the same App or a personal token
+  when: preflight runs
+  then: reject the configuration before launching agents or writing to the repository
+- covers: [B-03]
+  given: the reviewer token expired during a quota pause
+  when: renewal for the pinned reviewer installation fails
+  then: report a reviewer authentication error without posting or using the implementer token
+- covers:
+  - B-01
+  given: maintainer 10 and bots 20 and 30
+  when: run R1 publishes PR 8, a reply, a review and a label change
+  then: >-
+    GitHub shows 20 on the PR and reply and 30 on the review and label change. The review identifies
+    reviewer, Codex, R1 and PR 8
+- covers:
+  - B-02
+  given: two different credentials resolving to 20, or one resolving to 10
+  when: preflight runs with a valid personal gh session
+  then: the command fails with zero writes and zero launches
+- covers:
+  - B-02
+  given: a review marker copied by 10 and a legacy comment from 10
+  when: the scheduler reconstructs PR 8
+  then: neither record counts as a bot review or claim
+failure: >-
+  Missing, human, shared, unexpected or unverifiable actor, including credential fallback to
+  the local CLI session.
+non_goals:
+- Unattended multi-host deployment
+dependencies: []
+open_decisions: []
+---
+
+# Distinguish agent activity from maintainer activity
+
+Maintainers can tell who acted directly in GitHub, including on actions without a message.
+
+[Decision #10](https://github.com/efuquen/agent-orchestrator/issues/10) fixes the [identity model](../../docs/github-apps.md).

@@ -31,7 +31,7 @@ Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`agen
 │                   GitHub (Source of Truth)                      │
 │  Milestone Issues  │  PRs & Review Threads  │  Labels  │  CI    │
 └──────────────▲───────────────────────────────────▲──────────────┘
-               │ (NEON_BOT_TOKEN)                  │ (ASTRA_BOT_TOKEN)
+               │ (Implementer App)                 │ (Reviewer App)
 ┌──────────────┴───────────────────────────────────┴──────────────┐
 │     agent-orchestrator (Rust / tokio / single binary)           │
 │  • State Machine Loop (merge → review → revise → implement)     │
@@ -49,7 +49,7 @@ Build a lightweight, headless, **single-binary Rust orchestrator daemon** (`agen
 ### Key Boundaries
 * **Development vs. Execution:** Build and test the orchestrator repository inside an interactive IDE (e.g., Antigravity), then deploy the compiled release binary standalone via `launchd` (macOS) or `systemd` (Linux) so it survives IDE restarts.
 * **Deterministic Verification:** Linting, building, and unit tests run in GitHub Actions CI. Neither agent is trusted solely on self-reported test success.
-* **Subprocess-First GitHub/Git Integration:** Shell out cleanly to `gh` and `git` via `tokio::process::Command` first to keep boilerplate low and reuse existing `NEON_BOT_TOKEN` / `ASTRA_BOT_TOKEN` environment variables (with optional future migration to `octocrab`).
+* **Subprocess-First GitHub/Git Integration:** Shell out cleanly to `gh` and `git` via `tokio::process::Command` with isolated configuration. The scheduler supplies a short-lived installation token only to the GitHub or Git operation that needs it. Keep App keys and tokens out of harnesses.
 
 ---
 
@@ -205,7 +205,7 @@ See [REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md) and
 1. **Review Ping-Pong Prevention:** Only non-empty `blockers` can trigger `Verdict::Revise`. Items in `nits` are posted for visibility/optional follow-up but never block merging.
 2. **Hard Revision Cap:** `MAX_ROUNDS` (default: `4`) per PR. On exhaustion, swap label to `state:needs-human`.
 3. **Backlog Flood Protection:** `MAX_OPEN_READY_ISSUES` (default: `2`). The Planner will not spawn new issues above this cap.
-4. **Separate GitHub Identities:** Never use the default `GITHUB_TOKEN` or a single shared PAT. Use distinct tokens/GitHub Apps (`NEON_BOT_TOKEN`, `ASTRA_BOT_TOKEN`) so branch protection enforces independent approval.
+4. **Separate GitHub Identities:** Use [two private GitHub Apps](docs/github-apps.md), one for implementation and one for review and planning. Reject shared Apps, personal credentials and user access tokens. Verify independent approval under sandbox branch protection.
 5. **Quota Sleep Hygiene:** If a reset timestamp is parsed from stderr, sleep until that timestamp plus a small jitter buffer (e.g., `+60s`). If no timestamp is provided, use capped exponential backoff (e.g., `5m → 15m → 30m → 60m`) while leaving all GitHub labels untouched.
 6. **Optional Provider Fallback:** `config.toml` may define ordered fallback lists per role (e.g., `reviewers = ["codex", "claude"]`) or strictly wait for the primary provider to reset.
 

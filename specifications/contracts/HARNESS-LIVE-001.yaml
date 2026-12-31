@@ -1,0 +1,47 @@
+id: HARNESS-LIVE-001
+version: 1
+title: Run isolated Codex and agy roles
+status: draft
+domain: harness
+criticality: critical
+requirements:
+- REQ-HARNESS-001
+traces:
+  REQ-HARNESS-001/B-01:
+  - PRE-01
+  - POST-01
+  REQ-HARNESS-001/B-02:
+  - INV-01
+  - ERR-01
+description: Operators can run either configured harness without granting agents publication
+  authority.
+preconditions:
+- id: PRE-01
+  description: >-
+    Select a role profile and its versioned output schema. Supply only role inputs and required
+    provider access.
+postconditions:
+- id: POST-01
+  description: >-
+    Validate one final report against OUTPUT-JSON-001. Only IMPLEMENTED plus independently passing
+    checks and an allowed diff permits scheduler publication.
+invariants:
+- id: INV-01
+  description: >-
+    Exclude GitHub credentials from child environments, prompts, files and logs. Treat reported
+    commands as data. Discard late results after cancellation.
+errors:
+- id: ERR-01
+  description: Malformed output, cancellation, failed checks, forbidden diff, BLOCKED or INCOMPLETE.
+  behavior: >-
+    Withhold publication and surface a sanitized human handoff for non-quota failures. Route
+    quota signals to the pause policy.
+side_effects:
+- Launch role processes.
+related:
+- OUTPUT-JSON-001
+verification:
+  required:
+  - unit
+  - integration
+  - mutation
