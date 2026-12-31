@@ -57,7 +57,8 @@ acceptance:
   then: neither record counts as a bot review or claim
 failure: >-
   Missing, human, shared, unexpected or unverifiable actor, including credential fallback to
-  the local CLI session.
+  the local CLI session. Reject invalid profiles, unsafe key paths, missing repository
+  grants, insufficient permissions and failed installation token renewal.
 non_goals:
 - Unattended multi-host deployment
 dependencies: []
