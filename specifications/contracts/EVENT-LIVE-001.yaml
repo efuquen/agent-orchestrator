@@ -1,7 +1,7 @@
 id: EVENT-LIVE-001
 version: 1
 title: Record redacted scheduler events by run
-status: draft
+status: approved
 domain: event
 criticality: critical
 requirements:

@@ -2,7 +2,7 @@
 id: REQ-EVENT-001
 version: 1
 title: Record redacted scheduler events by run
-status: draft
+status: approved
 scope: M2.0 sandbox
 definitions:
 - The journal is local evidence. A run is one scheduler invocation.

@@ -1,5 +1,8 @@
-use crate::schemas::{ImplementerOutput, ReviewOutput};
-use std::time::Duration;
+use crate::{
+    event::{HarnessKind, TokenUsage},
+    schemas::{ImplementerOutput, ReviewOutput},
+};
+use std::{num::NonZeroU64, time::Duration};
 
 #[derive(Debug, thiserror::Error)]
 pub enum HarnessError {
@@ -15,6 +18,18 @@ pub enum HarnessError {
 #[allow(async_fn_in_trait)]
 pub trait Reviewer {
     async fn review(&mut self, pr: u64) -> Result<ReviewOutput, HarnessError>;
+
+    fn harness_kind(&self) -> Option<HarnessKind> {
+        None
+    }
+
+    fn actor_id(&self) -> Option<NonZeroU64> {
+        None
+    }
+
+    fn last_usage(&self) -> Option<TokenUsage> {
+        None
+    }
 }
 /// Return the report for the assigned worktree even when work is incomplete.
 /// Use a harness error for execution, quota or parsing failures.
@@ -22,4 +37,16 @@ pub trait Reviewer {
 pub trait Implementer {
     async fn revise(&mut self, pr: u64) -> Result<ImplementerOutput, HarnessError>;
     async fn implement(&mut self, issue: u64) -> Result<ImplementerOutput, HarnessError>;
+
+    fn harness_kind(&self) -> Option<HarnessKind> {
+        None
+    }
+
+    fn actor_id(&self) -> Option<NonZeroU64> {
+        None
+    }
+
+    fn last_usage(&self) -> Option<TokenUsage> {
+        None
+    }
 }

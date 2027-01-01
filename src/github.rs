@@ -1,7 +1,9 @@
 use crate::{
+    event::{CommitSha, ReasonCode},
     schemas::{ImplementerOutput, ReviewOutput},
     state::{PrState, Snapshot},
 };
+use std::num::NonZeroU64;
 
 /// Preserve the resource kind so adapters can route failed work without a lookup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,9 +27,27 @@ pub enum Change {
     Escalate(EscalationTarget),
 }
 
+/// Sanitized metadata returned after a confirmed GitHub write.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WriteReceipt {
+    pub pr: Option<NonZeroU64>,
+    pub head: Option<CommitSha>,
+    pub actor_id: Option<NonZeroU64>,
+}
+
 #[allow(async_fn_in_trait)]
 pub trait GitHub {
     type Error;
     async fn snapshot(&mut self) -> Result<Snapshot, Self::Error>;
     async fn apply(&mut self, change: Change) -> Result<(), Self::Error>;
+
+    /// Apply a change and return sanitized identifiers confirmed by GitHub.
+    async fn apply_recorded(&mut self, change: Change) -> Result<WriteReceipt, Self::Error> {
+        self.apply(change).await.map(|()| WriteReceipt::default())
+    }
+
+    /// Classify an adapter error into a fixed, non-sensitive reason code.
+    fn classify_error(&self, _err: &Self::Error) -> ReasonCode {
+        ReasonCode::WriteFailed
+    }
 }
