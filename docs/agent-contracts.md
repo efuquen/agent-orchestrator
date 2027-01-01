@@ -11,7 +11,7 @@ can distinguish those suggestions from required fixes without interpreting prose
 | Implementer | What changed, what ran and what is unfinished? | [implementer.schema.json](../schemas/implementer.schema.json) |
 | Reviewer | Can this revision proceed? | [review.schema.json](../schemas/review.schema.json) |
 
-See [the scheduling loop](DESIGN.md#current-scheduling-loop) for how the scheduler uses a report.
+See [role execution and error handling](DESIGN.md#role-execution-and-error-handling) for how the scheduler uses a report.
 
 ## Try the contracts offline
 

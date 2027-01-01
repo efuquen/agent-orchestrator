@@ -43,53 +43,64 @@ See [response examples and compatibility](agent-contracts.md).
 
 ## Current scheduling loop
 
-[Snapshot::next_action](../src/state.rs) takes the first eligible item in
-the highest priority class. Snapshot order breaks ties. Each tick requests
-at most one [change](../src/github.rs).
+### Scheduling priority
 
-| Priority | Eligible item | Action |
-| --- | --- | --- |
-| 1 | Approved PR with green CI | Merge |
-| 2 | PR awaiting review with green CI | Review |
-| 3 | PR needing revision, regardless of CI | Revise |
-| 4 | Ready issue | Implement |
-| 5 | No eligible work | Sleep for 60 seconds by default |
-
-The caller starts each tick. A quota wait ends the tick without applying
-a change. The next snapshot can select different work.
+One tick reads a fresh snapshot and selects one action. Follow the **No**
+arrows down the chart. The first **Yes** ends the search. If several items
+match the same question, [Snapshot::next_action](../src/state.rs) takes the
+first in snapshot order.
 
 ```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant S as Scheduler
-    participant G as Repository
-    participant R as Selected role
-    C->>S: Start tick
-    S->>G: Read snapshot
-    G-->>S: Issues and PRs
-    alt Idle
-        S->>S: Wait for poll interval
-    else Green approved PR
-        S->>G: Request merge
-    else Role needed
-        S->>R: Implement, revise or review
-        alt Quota exhausted
-            R-->>S: Retry delay
-            S->>S: Sleep for supplied delay
-        else Report returned
-            R-->>S: Typed report
-            S->>S: Validate and decide
-            S->>G: Apply decision after validation and retries
-        end
-    end
-    S-->>C: End tick
+flowchart TD
+    Start([Start tick]) --> Read[Read repository snapshot]
+    Read --> A{Approved PR with<br/>green CI?}
+    A -->|Yes| Merge([Merge PR])
+    A -->|No| B{PR awaiting review<br/>with green CI?}
+    B -->|Yes| Review([Review PR])
+    B -->|No| C{PR needing revision?}
+    C -->|Yes| Revise([Revise PR])
+    C -->|No| D{Ready issue?}
+    D -->|Yes| Implement([Implement issue])
+    D -->|No| Idle([Sleep for poll interval])
 ```
 
-Within a tick, invalid output gets one retry. Command failures have a
-separate retry count with default delays of 1, 2 and 4 seconds. Exhausting
-either budget requests escalation on the original issue or PR. Repository
-errors propagate to the caller. [Scheduler tests](../tests/scheduler.rs)
-exercise priority and delays using synthetic snapshots and virtual time.
+For example, suppose an approved PR has pending CI, another PR needs
+revision, and an issue is ready. The scheduler chooses **Revise**. Only
+merge and review require green CI. If nothing qualifies, the scheduler
+sleeps for 60 seconds by default.
+
+### Role execution and error handling
+
+Review, revision and implementation each call a role. A retry repeats the
+same role on the same target within the tick. Merge and idle skip this
+step entirely.
+
+```mermaid
+flowchart TD
+    Call[Call selected role] --> Result{Outcome?}
+    Result -->|Report| Check{Valid report?}
+    Check -->|Yes| Apply([Request change<br/>or hold])
+    Check -->|No| Invalid{First invalid<br/>output?}
+    Result -->|Invalid output| Invalid
+    Invalid -->|Yes| Retry([Retry immediately])
+    Invalid -->|No| Escalate([Escalate issue or PR])
+    Result -->|Command failed| Budget{Retries left?}
+    Budget -->|No| Escalate
+    Budget -->|Yes| Delay([Wait and retry])
+    Result -->|Quota exhausted| Pause([Sleep and end tick<br/>without a write])
+```
+
+Invalid output gets one immediate retry, whether the harness rejects the
+response or the scheduler rejects the typed report. Command failures have
+a separate budget of three retries by default, after 1, 2 and 4 seconds.
+Exhausting either budget requests human intervention on the original target.
+
+The scheduler sleeps for the supplied quota delay and ends the tick.
+The caller starts the next tick with a fresh
+snapshot, so another action can take priority. Each tick requests at most
+one [repository change](../src/github.rs). Repository errors propagate to
+the caller. [Scheduler tests](../tests/scheduler.rs) exercise priority and
+delays with synthetic snapshots and virtual time.
 
 ## Current review and revision cycle
 
