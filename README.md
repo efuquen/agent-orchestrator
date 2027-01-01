@@ -39,8 +39,7 @@ This example means wait for work already in progress. Use `implementer` or
 ## Use dev-plugin
 
 The [development profile](dev.toml) expects [dev-plugin](https://github.com/efuquen/dev-plugin)
-0.1.0 at `../dev-plugin`. Use the [tested revision](CONTRIBUTING.md#local-setup).
-A 0.2.0 checkout will fail the version check.
+0.2.0 at `../dev-plugin`. Use the [tested revision](CONTRIBUTING.md#local-setup).
 
 ```sh
 cargo run --locked -- --config dev.toml --simulate

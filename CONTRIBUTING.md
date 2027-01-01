@@ -5,10 +5,10 @@
 Use stable Rust with rustfmt and Clippy. From the repository root, run
 `cargo build --locked` to build the CLI with the committed dependency versions.
 
-For the same engineering workflow used to build M1.5, keep a trusted
+For offline previews with the development profile, keep a trusted
 [dev-plugin checkout](https://github.com/efuquen/dev-plugin) beside this
-repository. We tested revision `7439a87f59150884099e927654f253910b5049f7`.
-The [development profile](dev.toml) checks manifest version 0.1.0.
+repository. We tested revision `86762e945bc88b522d7103a3bda15b2eaa5fc8f7`.
+The [development profile](dev.toml) checks manifest version 0.2.0.
 A version string alone cannot verify the contents of a checkout.
 
 ## Work on a change
