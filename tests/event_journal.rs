@@ -1,8 +1,8 @@
 use agent_orchestrator::{
     event::{
-        Clock, CommitSha, EventFields, EventKind, EventRole, EventSink, FileEventSink, FixedClock,
-        HarnessKind, Identifier, JournalError, ReasonCode, RepositoryId, RunJournal, SystemClock,
-        TokenUsage, UtcTimestamp,
+        Clock, CommitSha, EventFields, EventKind, EventOutcome, EventRole, EventSink,
+        FileEventSink, FixedClock, HarnessKind, Identifier, JournalError, ReasonCode, RepositoryId,
+        RunJournal, SystemClock, TokenUsage, UtcTimestamp,
     },
     github::{Change, GitHub, WriteReceipt},
     harness::{HarnessError, Implementer, Reviewer},
@@ -25,7 +25,8 @@ use std::{
 fn unique_temp_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(1);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
+    let base = fs::canonicalize(std::env::temp_dir()).unwrap();
+    let dir = base.join(format!(
         "agent-orchestrator-event-test-{}-{label}-{n}",
         std::process::id()
     ));
@@ -75,6 +76,7 @@ struct SyntheticGh {
     snapshots: VecDeque<Result<Snapshot, String>>,
     opened_pr: Option<NonZeroU64>,
     apply_error: Option<String>,
+    uncertain_apply_error: bool,
     snapshot_calls: usize,
     apply_calls: usize,
     fail_with_auth: bool,
@@ -86,6 +88,7 @@ impl Default for SyntheticGh {
             snapshots: VecDeque::new(),
             opened_pr: NonZeroU64::new(8),
             apply_error: None,
+            uncertain_apply_error: false,
             snapshot_calls: 0,
             apply_calls: 0,
             fail_with_auth: false,
@@ -135,6 +138,14 @@ impl GitHub for SyntheticGh {
             ReasonCode::AuthFailed
         } else {
             ReasonCode::WriteFailed
+        }
+    }
+
+    fn classify_write_error(&self, err: &Self::Error) -> (ReasonCode, EventOutcome) {
+        if self.uncertain_apply_error {
+            (ReasonCode::WriteUnknown, EventOutcome::Unknown)
+        } else {
+            (self.classify_error(err), EventOutcome::Failed)
         }
     }
 }
@@ -1259,4 +1270,177 @@ fn storage_and_timestamp_edge_cases_fail_closed() {
     assert!(UtcTimestamp::parse_rfc3339("2026-01-01T24:00:00Z").is_err());
     let mut sys = SystemClock;
     assert!(sys.now().unix_secs() >= 0);
+}
+
+// @verifies EVENT-LIVE-001/POST-02 integration
+// @verifies EVENT-LIVE-001/ERR-01 integration
+#[tokio::test]
+async fn uncertain_write_outcome_records_unknown_and_blocks_repeat_until_reconciled() {
+    let dir = unique_temp_dir("uncertain-write");
+    let sink = FileEventSink::open(&dir).expect("open private journal");
+    let mut journal = RunJournal::new(
+        sink,
+        RepositoryId::parse("example/sandbox").unwrap(),
+        NonZeroU64::new(4).unwrap(),
+        Identifier::parse("R9").unwrap(),
+    );
+    let mut clock = FixedClock::new(UtcTimestamp::parse_rfc3339("2026-01-01T12:00:00Z").unwrap());
+    let mut stderr = Vec::new();
+    journal.start_run(clock.now()).unwrap();
+
+    // GitHub creates PR 8, then the response times out (uncertain outcome).
+    let mut gh = SyntheticGh {
+        snapshots: VecDeque::from([
+            Ok(Snapshot {
+                issues: vec![(4, IssueState::Ready)],
+                prs: vec![],
+            }),
+            Ok(Snapshot {
+                issues: vec![(4, IssueState::Ready)],
+                prs: vec![],
+            }),
+            Ok(Snapshot::default()),
+        ]),
+        apply_error: Some("response timeout after PR creation".into()),
+        uncertain_apply_error: true,
+        ..Default::default()
+    };
+    let mut reviewer = ScriptedReviewer {
+        responses: VecDeque::new(),
+        usage: None,
+    };
+    let mut worker = ScriptedWorker {
+        responses: VecDeque::from([
+            Ok(implemented_output("Created PR 8")),
+            Ok(implemented_output("Must not repeat before reconciliation")),
+        ]),
+        usage: None,
+        calls: 0,
+    };
+
+    let err = Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err, RecordedTickError::GitHub(ReasonCode::WriteUnknown));
+    assert!(!journal.is_degraded());
+    assert!(journal.has_unresolved_operations());
+    assert_eq!(journal.unresolved_operations().len(), 1);
+    let unresolved_op = journal.unresolved_operations()[0].clone();
+
+    let records = read_jsonl(&dir.join("events.jsonl"));
+    let write_res = records
+        .iter()
+        .find(|r| r["event"] == "write_result")
+        .unwrap();
+    assert_eq!(write_res["outcome"], "unknown");
+    assert_eq!(write_res["reason"], "write_unknown");
+    assert_eq!(write_res["operation_id"], unresolved_op.as_str());
+
+    // Subsequent tick must be blocked before snapshot, worker, or repeating the write.
+    let blocked = Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        blocked,
+        RecordedTickError::Journal(JournalError::UnresolvedOperation)
+    );
+    assert_eq!(gh.snapshot_calls, 1);
+    assert_eq!(gh.apply_calls, 1);
+    assert_eq!(worker.calls, 1);
+
+    // After GitHub reconciliation observes PR 8 and clears the unresolved operation, scheduling resumes.
+    assert!(journal.reconcile_operation(&unresolved_op));
+    assert!(!journal.has_unresolved_operations());
+    gh.snapshots = VecDeque::from([Ok(Snapshot::default())]);
+    gh.apply_error = None;
+    tokio::time::pause();
+    Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap();
+    assert_eq!(gh.snapshot_calls, 2);
+
+    fs::remove_dir_all(dir).unwrap();
+}
+
+// @verifies EVENT-LIVE-001/PRE-01 unit
+#[cfg(unix)]
+#[test]
+fn storage_rejects_symlink_in_parent_directory_before_creating_files() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = unique_temp_dir("parent-symlink");
+    let real_parent = root.join("real");
+    let private_dir = real_parent.join("private");
+    fs::create_dir_all(&private_dir).unwrap();
+    fs::set_permissions(&real_parent, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::set_permissions(&private_dir, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let link_parent = root.join("link");
+    symlink(&real_parent, &link_parent).unwrap();
+    let through_symlink = link_parent.join("private");
+
+    assert_eq!(
+        FileEventSink::open(&through_symlink).err(),
+        Some(JournalError::SymlinkRejected)
+    );
+    assert!(!private_dir.join("scheduler.lock").exists());
+    assert!(!private_dir.join("events.jsonl").exists());
+
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// @verifies EVENT-LIVE-001/POST-01 unit
+#[test]
+fn derived_attempt_and_operation_ids_stay_bounded_at_max_run_id_and_digit_boundary() {
+    let max_run_id = Identifier::parse(&"r".repeat(64)).unwrap();
+    let sink = FaultingSink {
+        lines: Vec::new(),
+        fail_on_write_result: false,
+        fail_all: false,
+    };
+    let mut journal = RunJournal::new(
+        sink,
+        RepositoryId::parse("example/sandbox").unwrap(),
+        NonZeroU64::new(4).unwrap(),
+        max_run_id,
+    );
+
+    let mut attempts = std::collections::BTreeSet::new();
+    let mut ops = std::collections::BTreeSet::new();
+    for _ in 0..12 {
+        let att = journal.next_attempt_id().expect("attempt id within limit");
+        let op = journal
+            .next_operation_id()
+            .expect("operation id within limit");
+        assert!(att.as_str().len() <= 64);
+        assert!(op.as_str().len() <= 64);
+        assert!(attempts.insert(att));
+        assert!(ops.insert(op));
+    }
+    assert_eq!(attempts.len(), 12);
+    assert_eq!(ops.len(), 12);
 }

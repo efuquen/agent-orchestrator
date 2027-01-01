@@ -208,6 +208,18 @@ impl Policy {
             return Err(RecordedTickError::Journal(JournalError::Degraded));
         }
 
+        if journal.has_unresolved_operations() {
+            let _ = writeln!(
+                stderr,
+                "recording_error run_id={} code={}",
+                journal.run_id().as_str(),
+                JournalError::UnresolvedOperation
+            );
+            return Err(RecordedTickError::Journal(
+                JournalError::UnresolvedOperation,
+            ));
+        }
+
         let snapshot = match gh.snapshot().await {
             Ok(s) => s,
             Err(err) => {
@@ -788,7 +800,12 @@ async fn apply_recorded_change<G: GitHub, S: EventSink, C: Clock, W: Write>(
             Ok(())
         }
         Err(err) => {
-            let reason = gh.classify_error(&err);
+            let (reason, raw_outcome) = gh.classify_write_error(&err);
+            let outcome = if raw_outcome == EventOutcome::Failed {
+                EventOutcome::Failed
+            } else {
+                EventOutcome::Unknown
+            };
             emit_event(
                 journal,
                 clock,
@@ -801,7 +818,7 @@ async fn apply_recorded_change<G: GitHub, S: EventSink, C: Clock, W: Write>(
                     pr,
                     round,
                     operation_id: Some(op_id),
-                    outcome: Some(EventOutcome::Failed),
+                    outcome: Some(outcome),
                     ..EventFields::default()
                 },
             )?;

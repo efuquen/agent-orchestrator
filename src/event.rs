@@ -11,7 +11,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Write,
     num::{NonZeroU32, NonZeroU64},
-    path::Path,
+    path::{Component, Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -49,6 +49,8 @@ pub enum JournalError {
     AppendFailed,
     #[error("degraded_recording")]
     Degraded,
+    #[error("unresolved_operation_pending_reconciliation")]
+    UnresolvedOperation,
     #[error("invalid_event:{0}")]
     InvalidEvent(&'static str),
     #[error("sequence_overflow")]
@@ -515,7 +517,36 @@ impl EventSink for FileEventSink {
 }
 
 fn validate_state_dir(state_dir: &Path) -> Result<(), JournalError> {
-    let meta = fs::symlink_metadata(state_dir).map_err(|_| JournalError::UnsafeStateDir)?;
+    let full_path = if state_dir.is_absolute() {
+        state_dir.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|_| JournalError::UnsafeStateDir)?
+            .join(state_dir)
+    };
+
+    let mut traversed = PathBuf::new();
+    for component in full_path.components() {
+        match component {
+            Component::Prefix(prefix) => traversed.push(prefix.as_os_str()),
+            Component::RootDir => traversed.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => return Err(JournalError::UnsafeStateDir),
+            Component::Normal(part) => {
+                traversed.push(part);
+                let meta =
+                    fs::symlink_metadata(&traversed).map_err(|_| JournalError::UnsafeStateDir)?;
+                if meta.file_type().is_symlink() {
+                    return Err(JournalError::SymlinkRejected);
+                }
+                if !meta.is_dir() {
+                    return Err(JournalError::UnsafeStateDir);
+                }
+            }
+        }
+    }
+
+    let meta = fs::symlink_metadata(&traversed).map_err(|_| JournalError::UnsafeStateDir)?;
     if meta.file_type().is_symlink() {
         return Err(JournalError::SymlinkRejected);
     }
@@ -524,8 +555,7 @@ fn validate_state_dir(state_dir: &Path) -> Result<(), JournalError> {
     }
     check_private_permissions(&meta)?;
 
-    let canonical = fs::canonicalize(state_dir).map_err(|_| JournalError::UnsafeStateDir)?;
-    for ancestor in canonical.ancestors() {
+    for ancestor in traversed.ancestors() {
         if fs::symlink_metadata(ancestor.join(".git")).is_ok() {
             return Err(JournalError::InsideCheckoutRejected);
         }
@@ -658,6 +688,17 @@ impl<S: EventSink> RunJournal<S> {
         &self.unresolved_operations
     }
 
+    pub fn has_unresolved_operations(&self) -> bool {
+        !self.unresolved_operations.is_empty()
+    }
+
+    /// Mark a previously unresolved operation as reconciled against GitHub.
+    pub fn reconcile_operation(&mut self, operation_id: &Identifier) -> bool {
+        let before = self.unresolved_operations.len();
+        self.unresolved_operations.retain(|id| id != operation_id);
+        self.unresolved_operations.len() < before
+    }
+
     pub fn last_seq(&self) -> u64 {
         self.next_seq.saturating_sub(1)
     }
@@ -707,28 +748,23 @@ impl<S: EventSink> RunJournal<S> {
         (role, issue, pr)
     }
 
-    /// Allocate the next unique attempt identifier for this run.
+    /// Allocate the next unique bounded attempt identifier for this run.
     pub fn next_attempt_id(&mut self) -> Result<Identifier, JournalError> {
         self.attempt_counter = self
             .attempt_counter
             .checked_add(1)
             .ok_or(JournalError::SequenceOverflow)?;
-        Ok(Identifier::parse(&format!(
-            "{}-att-{}",
-            self.run_id.as_str(),
-            self.attempt_counter
-        ))?)
+        Ok(Identifier::parse(&format!("att-{}", self.attempt_counter))?)
     }
 
-    /// Allocate the next unique write-operation identifier for this run.
+    /// Allocate the next unique bounded write-operation identifier for this run.
     pub fn next_operation_id(&mut self) -> Result<Identifier, JournalError> {
         self.operation_counter = self
             .operation_counter
             .checked_add(1)
             .ok_or(JournalError::SequenceOverflow)?;
         Ok(Identifier::parse(&format!(
-            "{}-op-{}",
-            self.run_id.as_str(),
+            "op-{}",
             self.operation_counter
         ))?)
     }
@@ -830,6 +866,11 @@ impl<S: EventSink> RunJournal<S> {
             EventKind::WriteResult => {
                 if let Some(op_id) = fields.operation_id {
                     self.pending_operations.retain(|id| id != &op_id);
+                    if fields.outcome == Some(EventOutcome::Unknown)
+                        && !self.unresolved_operations.contains(&op_id)
+                    {
+                        self.unresolved_operations.push(op_id);
+                    }
                 }
             }
             _ => {}

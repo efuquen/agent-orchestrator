@@ -1,5 +1,5 @@
 use crate::{
-    event::{CommitSha, ReasonCode},
+    event::{CommitSha, EventOutcome, ReasonCode},
     schemas::{ImplementerOutput, ReviewOutput},
     state::{PrState, Snapshot},
 };
@@ -49,5 +49,11 @@ pub trait GitHub {
     /// Classify an adapter error into a fixed, non-sensitive reason code.
     fn classify_error(&self, _err: &Self::Error) -> ReasonCode {
         ReasonCode::WriteFailed
+    }
+
+    /// Classify a write error into a fixed reason code and outcome (`Failed` for
+    /// confirmed rejection, `Unknown` when remote state may have changed).
+    fn classify_write_error(&self, err: &Self::Error) -> (ReasonCode, EventOutcome) {
+        (self.classify_error(err), EventOutcome::Failed)
     }
 }
