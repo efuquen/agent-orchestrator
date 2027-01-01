@@ -34,17 +34,21 @@ obligations:
   B-02: >-
     Only the scheduler performs remote writes. Verify actor ID and expected role for inbound
     records. Classify maintainer and unknown third-party actors separately from bots and
-    never infer authority from text, commit metadata or login alone. On preflight failure
-    stop before writes or agent launch, identify the affected role and cause without
-    printing secrets, record a sanitized error event in live mode, and keep offline
-    previews and --dry-run free of journal writes.
+    never infer authority from text, commit metadata or login alone; during inbound
+    reconstruction ignore non-authoritative records and continue without granting authority.
+    On credential or required-actor preflight failure stop before writes or agent launch,
+    identify the affected role and cause without printing secrets, emit sanitized stderr
+    only before a valid repository and positive milestone initialize the live journal,
+    record a sanitized error event in live mode once journal identity is validated, and
+    keep offline previews and --dry-run free of journal writes.
   B-03: >-
     Use two distinct private GitHub Apps, one for implementation and one for review and
-    planning, with distinct App IDs, installation IDs and bot IDs, none equal to
-    maintainer_id. Only the scheduler may obtain installation tokens. Keep keys and tokens
-    inaccessible to agents. Verify effective repository permissions against the requested
-    operation profile. Renew expired tokens for the same verified installation or stop
-    without falling back to another identity.
+    planning, with distinct App IDs, distinct installation IDs and distinct bot user IDs
+    (neither bot user ID equal to maintainer_id; App and installation IDs live in separate
+    GitHub namespaces and may numerically match maintainer_id). Only the scheduler may obtain
+    installation tokens. Keep keys and tokens inaccessible to agents. Verify effective
+    repository permissions against the requested operation profile. Renew expired tokens
+    for the same verified installation or stop without falling back to another identity.
   B-04: >-
     Accept the documented live TOML profile only from trusted storage. Require absolute
     profile and PEM paths with no symlink in the file or any ancestor directory, regular
@@ -54,17 +58,17 @@ obligations:
     without exposing key material, tokens or raw authentication responses.
 acceptance:
 - covers: [B-04, B-03]
-  given: App 101 owns installation 201 for example/sandbox and bot 20, App 102 owns 202 and bot 30
+  given: App 10 owns installation 201 for example/sandbox and bot 20, App 102 owns 202 and bot 30, and maintainer_id is 10
   when: both keys and all requested grants match the dry_run or live profile
-  then: return implementer 20 and reviewer/planner 30 with zero repository writes or launches
+  then: allow the cross-namespace match between App ID 10 and maintainer_id 10 and return implementer 20 and reviewer/planner 30 with zero repository writes or launches
 - covers: [B-04]
   given: reviewer key path traverses a symlink (whether pointing inside or outside the checkout) or has Unix mode 0644
   when: preflight runs
   then: reject the configuration with a sanitized reviewer path or permission error and select no work
-- covers: [B-04]
-  given: a live TOML profile with an unknown field, a shared key_path between roles, or milestone 0
-  when: preflight parses and validates the profile
-  then: reject the profile before any network call with a sanitized field or role error
+- covers: [B-04, B-02]
+  given: a live TOML profile with missing repository or milestone 0, or with an unknown field or shared key_path between roles
+  when: preflight parses and validates the profile in live mode before journal initialization
+  then: reject the profile before any network call with a sanitized field or role error on stderr only, without opening or writing a journal file
 - covers: [B-03]
   given: two installation tokens issued by the same App, a personal token, or a bot_id equal to maintainer_id 10
   when: preflight runs
@@ -92,12 +96,12 @@ acceptance:
   then: the command fails with zero writes and zero launches
 - covers:
   - B-02
-  given: a review marker copied by maintainer 10, a legacy comment from 10, and a copied review marker from unknown third-party actor 99
+  given: a review marker copied by maintainer 10, a legacy comment from 10, and a copied review marker from unknown third-party actor 99 alongside a valid PR 8 timeline
   when: the scheduler reconstructs PR 8
-  then: none of those records counts as a bot review, approval or claim, and actor 99 is not classified as the maintainer
+  then: reconstruction continues without fatal error, none of those records counts as a bot review, approval or claim, and actor 99 is not classified as the maintainer
 - covers: [B-02, B-04]
-  given: a sentinel string embedded in a PEM key, installation token and raw authentication error response
-  when: preflight fails in live mode and again in --dry-run mode
+  given: a live profile with valid repository example/sandbox and milestone 4 plus a sentinel string embedded in a PEM key, installation token and raw authentication error response
+  when: preflight fails after journal initialization in live mode and again in --dry-run mode
   then: >-
     stderr contains only the sanitized role and reason code with no sentinel; live mode
     appends one sanitized error event to the journal without the sentinel, and --dry-run
