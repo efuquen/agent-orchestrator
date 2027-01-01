@@ -2,7 +2,7 @@
 id: REQ-ACTOR-001
 version: 4
 title: Distinguish agent activity from maintainer activity
-status: draft
+status: approved
 scope: M2.0 sandbox
 definitions:
 - Actor means the authenticated GitHub principal identified by stable numeric user ID.

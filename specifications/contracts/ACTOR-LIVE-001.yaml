@@ -1,7 +1,7 @@
 id: ACTOR-LIVE-001
 version: 4
 title: Distinguish agent activity from maintainer activity
-status: draft
+status: approved
 domain: actor
 criticality: critical
 requirements:
