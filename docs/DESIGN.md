@@ -69,38 +69,80 @@ revision, and an issue is ready. The scheduler chooses **Revise**. Only
 merge and review require green CI. If nothing qualifies, the scheduler
 sleeps for 60 seconds by default.
 
-### Role execution and error handling
+### Executing an agent task
 
-Review, revision and implementation each call a role. A retry repeats the
-same role on the same target within the tick. Merge and idle skip this
-step entirely.
+#### Which actions invoke an agent?
+
+[Scheduling priority](#scheduling-priority) determines the action and target.
+In the example above, **Revise** sends the PR to the implementer. The
+offline simulation uses scripted agents for both roles.
+
+| Selected action | Agent invoked | Target |
+| --- | --- | --- |
+| Merge | None | Approved PR |
+| Review | Reviewer | PR awaiting review |
+| Revise | Implementer | PR needing revision |
+| Implement | Implementer | Ready issue |
+| Idle | None | No eligible work |
+
+#### What happens when an agent runs?
+
+Each call to the [harness](../src/harness.rs) returns one of four results.
+Only the first gives the scheduler a report to validate.
+
+| Execution result | Meaning |
+| --- | --- |
+| Report returned | The harness produced a structured report. The scheduler checks whether its fields agree. |
+| Invalid output | The harness could not parse the response as the expected report. |
+| Command failed | The agent command failed to run successfully. |
+| Quota exhausted | The provider reached a usage limit. The harness supplied a delay. |
 
 ```mermaid
 flowchart TD
-    Call[Call selected role] --> Result{Outcome?}
-    Result -->|Report| Check{Valid report?}
-    Check -->|Yes| Apply([Request change<br/>or hold])
-    Check -->|No| Invalid{First invalid<br/>output?}
+    Start([Review, Revise or Implement selected]) --> Call[Invoke assigned agent]
+    Call --> Result{Execution result}
+    Result -->|Report returned| Valid{Report valid?}
+    Valid -->|Yes| Choose[Determine repository change]
+    Choose --> Apply([Request change and end tick])
+    Valid -->|No| Invalid[Handle invalid output]
     Result -->|Invalid output| Invalid
-    Invalid -->|Yes| Retry([Retry immediately])
-    Invalid -->|No| Escalate([Escalate issue or PR])
-    Result -->|Command failed| Budget{Retries left?}
+    Invalid --> Used{Invalid output<br/>already retried?}
+    Used -->|No| Retry([Retry immediately])
+    Used -->|Yes| Escalate([Escalate to human])
+    Result -->|Command failed| Fail[Handle command failure]
+    Fail --> Budget{Command retries<br/>remaining?}
     Budget -->|No| Escalate
     Budget -->|Yes| Delay([Wait and retry])
-    Result -->|Quota exhausted| Pause([Sleep and end tick<br/>without a write])
+    Result -->|Quota exhausted| Pause[Sleep for supplied delay]
+    Pause --> Stop([End tick without a write])
 ```
 
-Invalid output gets one immediate retry, whether the harness rejects the
-response or the scheduler rejects the typed report. Command failures have
-a separate budget of three retries by default, after 1, 2 and 4 seconds.
-Exhausting either budget requests human intervention on the original target.
+Both retry paths repeat **Invoke assigned agent** on the same target
+within the same tick. A parse failure and a contradictory report share
+one immediate retry. Command failures have a separate budget of three
+retries by default, after 1, 2 and 4 seconds. Exhausting either budget
+requests human intervention on the original issue or PR.
 
-The scheduler sleeps for the supplied quota delay and ends the tick.
-The caller starts the next tick with a fresh
-snapshot, so another action can take priority. Each tick requests at most
-one [repository change](../src/github.rs). Repository errors propagate to
-the caller. [Scheduler tests](../tests/scheduler.rs) exercise priority and
-delays with synthetic snapshots and virtual time.
+A quota wait ends the tick. The next tick reads a fresh snapshot, so
+another action can take priority.
+
+#### What does a valid report do?
+
+The [scheduler](../src/state.rs) combines the selected action with the
+[report](agent-contracts.md) to choose a repository change. For example,
+a valid IMPLEMENTED report for **Revise** updates the existing PR.
+
+| Selected action | Valid report | Scheduler request |
+| --- | --- | --- |
+| Review | APPROVE | Mark the PR approved. |
+| Review | REVISE | Request revision, or escalate to a human at the round limit. |
+| Implement | IMPLEMENTED | Open a PR for the issue. |
+| Revise | IMPLEMENTED | Push a revision to the PR. |
+| Implement or Revise | INCOMPLETE or BLOCKED | Hold the original issue or PR for human inspection with its report. |
+
+Each tick requests at most one [repository change](../src/github.rs).
+Repository errors propagate to the caller. [Scheduler tests](../tests/scheduler.rs)
+exercise priority and delays with synthetic snapshots and virtual time.
 
 ## Current review and revision cycle
 
