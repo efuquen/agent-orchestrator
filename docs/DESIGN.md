@@ -191,10 +191,17 @@ what happened. A local journal entry alone cannot authorize another write.
 ### Live execution priority
 
 Rank a complete, consistent snapshot in the order below, breaking ties by
-lowest eligible number. The [read-only dry run](../specifications/requirements/REQ-SNAPSHOT-001.md)
-never repairs state. If any `state:approved` PR lacks valid independent
-approval on its current head, reject the entire snapshot before ranking,
-even if another issue is ready. Report the error without selecting work.
+lowest eligible number. In a [read-only dry run](../specifications/requirements/REQ-SNAPSHOT-001.md),
+if any `state:approved` PR lacks valid independent approval on its current
+head, reject the entire snapshot before ranking. Report the error without
+changing labels or selecting work, even if another issue is ready.
+
+In live mode, check for stale approvals before ranking and again before
+merge. If the head changed after approval, stop the merge and reread the
+PR. If it still carries `state:approved` with approval only for the old
+SHA, replace that label with `state:awaiting-review`. Fetch a fresh snapshot
+before ranking work again. The new head becomes eligible for review once
+its required checks pass.
 
 [REVIEW-LIVE-001](../specifications/contracts/REVIEW-LIVE-001.yaml) requires
 the scheduler to reread the head and verify all required checks pass on

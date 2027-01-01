@@ -38,9 +38,7 @@ outside the prompt and require explicit, repository-scoped authorization for
 external writes, including unattended merges. GitHub remains authoritative
 for execution. The roadmap records product intent only.
 
-## Offline acceptance
-
-and response validation
+## Offline acceptance and response validation
 
 * Choose one of `--simulate`, `--print-prompt planner|implementer|reviewer`,
   `--validate-output ROLE` or `--emit-schemas`. Only the first two accept `--config PATH`.
