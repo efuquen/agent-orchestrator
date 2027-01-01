@@ -1,7 +1,7 @@
 id: ACTOR-LIVE-001
-version: 3
+version: 4
 title: Distinguish agent activity from maintainer activity
-status: draft
+status: approved
 domain: actor
 criticality: critical
 requirements:
@@ -24,52 +24,85 @@ preconditions:
     TOML outside the checkout. Resolve role credentials independently against GitHub before
     use.
 - id: PRE-02
-  description: Verify each private App ID, installation ID, repository grant and bot user ID against trusted role configuration. Require distinct Apps and bot users. Check permissions for the requested operation.
+  description: >-
+    Verify each private App ID, installation ID, repository grant and bot user ID against
+    trusted role configuration. Require distinct app_id, installation_id and bot_id across
+    roles, and require neither bot_id to equal maintainer_id (App and installation IDs
+    are separate GitHub namespaces and may numerically equal maintainer_id). Check
+    effective permissions against the REQ-ACTOR-001 operation permission profile (dry_run
+    or live).
 - id: PRE-03
   description: >-
     Require repository (owner/name), milestone and maintainer_id at the TOML root.
     Require implementer and reviewer_planner tables each with app_id, installation_id,
-    bot_id and key_path. Numbers are positive integers. Reject missing or unknown
-    fields, inline credentials and shared keys. Require absolute profile and PEM
-    paths resolving to trusted regular files outside the checkout and agent mounts.
+    bot_id and key_path. All numeric IDs and milestone are positive integers (> 0).
+    Reject missing or unknown fields, inline credentials and shared keys (same path or
+    canonical file). Require absolute profile and PEM paths with no symlink in the target
+    or any ancestor directory, pointing to regular files outside the checkout and agent
+    mounts, with no group or world access bits (Unix mode & 0o077 == 0).
 postconditions:
 - id: POST-01
   description: >-
-    Attribute branches, commits, pushes, PRs and implementation replies to the implementer.
-    Attribute reviews, planning issues, scheduler labels and merges to the reviewer/planner
-    account. Include role, harness (or scheduler), run ID and work reference in authored text.
+    Attribute branches, commits, pushes, PRs, implementation replies and HoldWork evidence
+    comments to the implementer. Attribute reviews, planning issues, scheduler labels,
+    Escalate comments and merges to the reviewer/planner account. Include the canonical
+    attribution footer (role, harness or scheduler, run ID and work reference) in authored
+    text.
 - id: POST-02
   description: >-
     For each key authenticate the App and match its ID. Resolve the authenticated
     App slug plus [bot] to the pinned numeric bot ID. Verify the repository installation
     matches the pinned installation and App, is active and grants the repository.
-    Mint a repository-scoped token and verify effective permissions for the operation.
-    Return both role IDs only after both pass. Repeat these checks on renewal.
+    Mint a repository-scoped token and verify effective permissions satisfy every grant
+    in the requested operation profile (dry_run or live). Return both role IDs only after
+    both pass. Repeat these checks on renewal.
 invariants:
 - id: INV-01
   description: >-
     Only the scheduler performs remote writes. Verify actor ID and expected role for inbound
-    records. Treat human input separately. Never infer authority from text, commit metadata
-    or login alone.
+    records. Classify implementer.bot_id, reviewer_planner.bot_id, maintainer_id and any
+    unknown third-party actor ID separately. Never treat maintainer or third-party actors
+    as bot authority, and never infer authority from text, commit metadata or login alone.
+    During inbound PR or issue reconstruction, ignore non-authoritative records and
+    continue reconstruction without raising a fatal actor error.
 - id: INV-02
-  description: Use two distinct private GitHub Apps, one for implementation and one for review and planning. Only the scheduler may obtain installation tokens. Keep keys and tokens inaccessible to agents. Renew expired tokens for the same verified installation or stop without falling back to another identity.
+  description: >-
+    Use two distinct private GitHub Apps, one for implementation and one for review and
+    planning. Only the scheduler may obtain installation tokens. Keep keys and tokens
+    inaccessible to agents. Renew expired tokens for the same verified installation or
+    stop without falling back to another identity.
 errors:
 - id: ERR-01
   description: >-
-    Missing, human, shared, unexpected or unverifiable actor, including credential fallback
-    to the local CLI session.
-  behavior: Stop before writes or agent launch. Identify the affected role without printing
-    secrets.
+    During credential verification or any operation requiring a verified role identity, a
+    missing, human, third-party, shared, unexpected or unverifiable actor, including
+    credential fallback to the local CLI session. Unrelated human or third-party records
+    encountered during inbound reconstruction are non-authoritative per INV-01 and do not
+    trigger ERR-01.
+  behavior: >-
+    Stop before writes or agent launch. Identify the affected role and sanitized reason
+    code on stderr without printing secrets. Once a valid repository and positive milestone
+    have initialized the live journal, also record a sanitized error event; keep offline
+    previews and --dry-run free of journal writes.
 - id: ERR-02
   description: App mismatch, missing grant, user token or failed installation token renewal.
-  behavior: Fail closed before the affected operation. Revalidate identity and refresh scheduler state before retry.
-- id: ERR-03
-  description: Invalid profile, unsafe key path or insufficient permissions.
   behavior: >-
-    Stop before selection. Report profile or role and failing field or grant.
-    Never log key contents, tokens, authorization headers or raw authentication responses.
+    Fail closed before the affected operation. Record a sanitized error event in live mode
+    without logging secrets, and revalidate identity and refresh scheduler state before
+    retry.
+- id: ERR-03
+  description: >-
+    Invalid profile, unknown field, symlink, shared file permissions, unsafe key path,
+    shared key or insufficient operation permissions.
+  behavior: >-
+    Stop before selection. Report profile or role and failing field, path rule or grant on
+    stderr. Emit sanitized stderr only until the profile supplies a valid repository and
+    positive milestone to initialize the live journal; for failures after journal
+    initialization record a sanitized error event in live mode. Keep offline previews and
+    --dry-run free of journal writes. Never log key contents, JWTs, tokens, authorization
+    headers or raw authentication responses.
 side_effects:
-- Read identity metadata and mint scoped installation tokens. Preflight never mutates repository state.
+- Read identity metadata and mint scoped installation tokens. Preflight never mutates repository state. In live mode, failures before a valid repository and positive milestone initialize the journal emit sanitized stderr only; failures afterward record sanitized auth error events in the local journal. --dry-run and offline previews never open or modify the journal.
 related: [EVENT-LIVE-001]
 verification:
   required:
