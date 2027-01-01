@@ -38,6 +38,16 @@ Match each filename to its record ID and trace obligations by ID.
 For example, [REQ-OUTPUT-001](specifications/requirements/REQ-OUTPUT-001.md)
 maps to [OUTPUT-JSON-001](specifications/contracts/OUTPUT-JSON-001.yaml).
 
+After changing records or source annotations, regenerate the
+[traceability report](TRACEABILITY.md) with the dev-spec validator from
+dev-plugin 0.2.0. From the repository root, set `DEV_SPEC` to that skill
+directory. This tooling is independent of the preview profile version.
+
+```sh
+node "$DEV_SPEC/scripts/dist/cli.cjs" --root . --report > TRACEABILITY.md
+node "$DEV_SPEC/scripts/dist/cli.cjs" --root . --check-report < TRACEABILITY.md
+```
+
 ## Checks
 
 ```sh
