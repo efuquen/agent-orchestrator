@@ -162,28 +162,68 @@ Live entities will use mutually exclusive `state:*` labels mapped to Rust `enum`
 
 | Entity | Label | Meaning |
 | :--- | :--- | :--- |
-| **Issue** | `state:ready` | Queued and ready for the Implementer to claim. |
-| **Issue** | `state:in-progress` | Actively being implemented in a worktree / has an open PR. |
+| **Issue** | `state:ready` | Eligible for the scheduler to claim. |
+| **Issue** | `state:in-progress` | Claimed, possibly before a branch or PR exists. |
 | **PR** | `state:awaiting-review` | Head commit pushed; waiting for CI green and Reviewer pass. |
 | **PR** | `state:needs-revision` | Reviewer requested changes (`BLOCKER` items present). |
-| **PR** | `state:approved` | Reviewer issued `APPROVE` with zero unresolved `BLOCKER`s. |
+| **PR** | `state:approved` | Approval recorded. Verify the current head before merging. |
 | **PR / Issue** | `state:needs-human` | Escalated (exceeded `MAX_ROUNDS`, unrecoverable error, or ambiguous spec). |
 
+### Reconcile interrupted claims before selecting work
+
+The live scheduler acquires an exclusive local repository lock and exits
+on contention. On startup and before selecting new work, it checks each
+`state:in-progress` issue against GitHub. Verify label transitions and linked
+PR records against the pinned automation identities, then compare the
+deterministic issue branch with the linked PR.
+
+| Verified evidence | Recovery under [CLAIM-LIVE-001](../specifications/contracts/CLAIM-LIVE-001.yaml) |
+| --- | --- |
+| Claim only, no branch or PR | Resume the same issue once without claiming it again. |
+| Matching branch, no PR | Continue from that branch and check for a linked PR before opening one. |
+| Matching open PR | Reuse the PR and its stored revision round, even if the creation response was lost. |
+| Ambiguous ownership or conflicting links | Stop and request human intervention before starting any more work. |
+
+Refresh the issue before mutation. If a write outcome is uncertain, reread
+GitHub before retrying. Escalate if the evidence still cannot establish
+what happened. A local journal entry alone cannot authorize another write.
+
 ### Live execution priority
-The following describes the target live loop. Offline ticks propose changes against
-a mock repository. Validate all role outputs before requesting any action.
-INCOMPLETE and BLOCKED place the original issue or PR on hold for human
-inspection with its report. Only IMPLEMENTED permits the publish steps below,
-subject to independent worktree checks and the configured permissions.
-On every poll tick, the daemon evaluates work in strict priority order:
-1. **Merge:** If any PR has `state:approved` and CI is green → squash-merge (`gh pr merge --squash --delete-branch`), close linked issue, and trigger the **Planner** pass to propose issues, request completion checks, wait or ask for a decision.
-2. **Review:** If any PR has `state:awaiting-review` and CI is green → run **Reviewer** in read-only mode on `gh pr diff`, CI logs, issue spec, and `AGENTS.md`.
-   * If `Verdict::Approve` → swap label to `state:approved`.
-   * If `Verdict::Revise` and `round < MAX_ROUNDS` → post structured review comments, increment `round`, swap label to `state:needs-revision`.
-   * Else → swap label to `state:needs-human`.
-3. **Revise:** If any PR has `state:needs-revision` → run **Implementer** in the PR's worktree with unresolved review comments, commit & push fixes, swap label to `state:awaiting-review`.
-4. **Implement:** If any Issue has `state:ready` → swap label to `state:in-progress`, create isolated `git worktree`, run **Implementer**, push branch, open PR with `Closes #N` and `state:awaiting-review`.
-5. **Idle:** `tokio::time::sleep(Duration::from_secs(poll_interval_seconds))` (default: `60`).
+
+Rank a complete, consistent snapshot in the order below, breaking ties by
+lowest eligible number. The [read-only dry run](../specifications/requirements/REQ-SNAPSHOT-001.md)
+never repairs state. If any `state:approved` PR lacks valid independent
+approval on its current head, reject the entire snapshot before ranking,
+even if another issue is ready. Report the error without selecting work.
+
+[REVIEW-LIVE-001](../specifications/contracts/REVIEW-LIVE-001.yaml) requires
+the scheduler to reread the head and verify all required checks pass on
+that commit immediately before **each** approval and merge. Bind both
+requests to the reviewed SHA and enforce branch protection. If the head
+changes, withhold the action and return the new head for fresh review.
+Passing CI on the new commit cannot carry an old approval forward.
+
+1. **Merge** a `state:approved` PR only if the pinned reviewer differs from
+   the author, their latest non-dismissed review approves the exact head,
+   and no blockers remain. Squash merge, reconcile linked issue closure,
+   then ask the planner to propose work, check completion, wait or seek input.
+2. **Review** a `state:awaiting-review` PR with passing required checks.
+   The independent reviewer reads the diff, CI logs, issue spec and `AGENTS.md`.
+   Validate the verdict. For approval, require zero unresolved blockers and
+   record the bound approval before setting `state:approved`. For blockers,
+   post the review and persist one revision round per reviewed head, setting
+   `state:needs-revision`. At the round limit, set `state:needs-human` instead.
+3. **Revise** a `state:needs-revision` PR in its worktree using the unresolved
+   comments. Push verified fixes and return it to `state:awaiting-review`.
+4. **Implement** a `state:ready` issue. Replace the label with `state:in-progress`
+   before launching the implementer in an isolated worktree. Push the branch
+   and open a PR with `Closes #N` and `state:awaiting-review`.
+5. **Idle** for the configured poll interval (60 seconds by default).
+
+Validate every role report before acting. For both implementation and
+revision, only IMPLEMENTED permits publication after independent worktree
+and permission checks. Hold INCOMPLETE or BLOCKED work on the original
+issue or PR with its report for human inspection.
 
 ### Proposed harness inputs and outputs
 
