@@ -51,9 +51,13 @@ pub trait GitHub {
         ReasonCode::WriteFailed
     }
 
-    /// Classify a write error into a fixed reason code and outcome (`Failed` for
-    /// confirmed rejection, `Unknown` when remote state may have changed).
-    fn classify_write_error(&self, err: &Self::Error) -> (ReasonCode, EventOutcome) {
-        (self.classify_error(err), EventOutcome::Failed)
+    /// Classify a write error into a fixed reason code and outcome.
+    ///
+    /// Defaults to `(ReasonCode::WriteUnknown, EventOutcome::Unknown)` so
+    /// uncertain remote writes remain unresolved until GitHub reconciliation.
+    /// Override to return `EventOutcome::Failed` only when the adapter can
+    /// confirm GitHub rejected the write before mutating state.
+    fn classify_write_error(&self, _err: &Self::Error) -> (ReasonCode, EventOutcome) {
+        (ReasonCode::WriteUnknown, EventOutcome::Unknown)
     }
 }

@@ -1444,3 +1444,110 @@ fn derived_attempt_and_operation_ids_stay_bounded_at_max_run_id_and_digit_bounda
     assert_eq!(attempts.len(), 12);
     assert_eq!(ops.len(), 12);
 }
+
+// @verifies EVENT-LIVE-001/POST-02 integration
+// @verifies EVENT-LIVE-001/ERR-01 integration
+#[tokio::test]
+async fn default_write_error_classifier_fails_closed_until_reconciled() {
+    let dir = unique_temp_dir("default-write-unknown");
+    let sink = FileEventSink::open(&dir).expect("open private journal");
+    let mut journal = RunJournal::new(
+        sink,
+        RepositoryId::parse("example/sandbox").unwrap(),
+        NonZeroU64::new(4).unwrap(),
+        Identifier::parse("R10").unwrap(),
+    );
+    let mut clock = FixedClock::new(UtcTimestamp::parse_rfc3339("2026-01-01T12:00:00Z").unwrap());
+    let mut stderr = Vec::new();
+    journal.start_run(clock.now()).unwrap();
+
+    // MinimalGh uses the default GitHub::classify_write_error implementation.
+    let mut gh = MinimalGh {
+        snapshots: VecDeque::from([
+            Snapshot {
+                prs: vec![PullRequest {
+                    number: 8,
+                    state: PrState::Approved,
+                    green: true,
+                    round: 1,
+                }],
+                issues: vec![],
+            },
+            Snapshot {
+                prs: vec![PullRequest {
+                    number: 8,
+                    state: PrState::Approved,
+                    green: true,
+                    round: 1,
+                }],
+                issues: vec![],
+            },
+        ]),
+        fail_apply: true,
+        writes: 0,
+    };
+    let mut reviewer = MinimalReviewer(VecDeque::new());
+    let mut worker = MinimalWorker(VecDeque::new());
+
+    let err = Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err, RecordedTickError::GitHub(ReasonCode::WriteUnknown));
+    assert!(journal.has_unresolved_operations());
+    assert_eq!(gh.writes, 1);
+
+    let records = read_jsonl(&dir.join("events.jsonl"));
+    let write_res = records
+        .iter()
+        .find(|r| r["event"] == "write_result")
+        .unwrap();
+    assert_eq!(write_res["outcome"], "unknown");
+    assert_eq!(write_res["reason"], "write_unknown");
+
+    // Subsequent dispatch must remain blocked until reconciliation clears the operation.
+    let blocked = Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        blocked,
+        RecordedTickError::Journal(JournalError::UnresolvedOperation)
+    );
+    assert_eq!(gh.writes, 1);
+
+    let op_id = journal.unresolved_operations()[0].clone();
+    assert!(journal.reconcile_operation(&op_id));
+    assert!(!journal.has_unresolved_operations());
+
+    gh.snapshots = VecDeque::from([Snapshot::default()]);
+    gh.fail_apply = false;
+    tokio::time::pause();
+    Policy::default()
+        .tick_recorded(
+            &mut gh,
+            &mut reviewer,
+            &mut worker,
+            &mut journal,
+            &mut clock,
+            &mut stderr,
+        )
+        .await
+        .unwrap();
+
+    fs::remove_dir_all(dir).unwrap();
+}
