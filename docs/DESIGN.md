@@ -11,35 +11,96 @@ The [PRD](PRD.md) defines the product goals. Everything through
 
 ## Current components
 
-Arrows show calls. The simulation supplies the repository and roles.
-The optional recording path belongs to the Rust library.
+### CLI capabilities
+
+Choose one mode per invocation. **Only `--simulate` runs the scheduler.**
+Follow a row from left to right to see what each command produces.
+
+```mermaid
+flowchart LR
+    CLI[Offline CLI] -->|--simulate| Sim[Run a milestone] --> Timeline[Execution timeline]
+    CLI -->|--print-prompt ROLE| Print[Build one prompt] --> Text[Prompt text]
+    CLI -->|--validate-output ROLE| Check[Check JSON from stdin] --> Result[Success or error]
+    CLI -->|--emit-schemas| Export[Generate schemas] --> Files[Three JSON files]
+```
+
+Use `planner`, `implementer` or `reviewer` for `ROLE`. Only simulation and
+prompt preview accept an optional `--config` profile. Validation checks
+one report against the selected role's rules. For example, an approval
+with a blocker fails even if the JSON parses. Schema export writes to
+[`schemas/`](../schemas/). See the [CLI examples](../README.md#try-it)
+and [sample reports](agent-contracts.md).
+
+### Simulation architecture
+
+The simulation starts with one ready issue and runs the same scheduling
+policy that library callers use. It supplies an in-memory repository, two
+scripted agents and a virtual clock. Arrows show which component calls
+which dependency during a tick.
 
 ```mermaid
 flowchart TD
-    CLI[Offline CLI] -->|Print prompt| P[Prompt builder]
-    CLI -->|Simulate| S[Simulation]
-    CLI -->|Validate or export| C[Role contracts]
-    S -->|Build prompts| P
-    P -->|Get schema| C
-    S -->|Run tick| T[Scheduler policy]
-    T -->|Read snapshot or apply change| G[In-memory GitHub]
-    T -->|Request report| H[Scripted roles]
-    T -->|Validate report| C
-    T -.->|Recorded ticks only| J[Run journal]
+    Sim[Milestone simulation] -->|Run one tick at a time| Policy[Scheduler]
+    Policy -->|Validate reports| Contracts[Role contracts]
+    Repo[In-memory GitHub]
+    Worker[Scripted implementer]
+    Reviewer[Scripted reviewer]
+    Policy -->|Read snapshot or<br/>apply change| Repo
+    Policy -->|Implement or revise| Worker
+    Policy -->|Review| Reviewer
 ```
 
-[Prompt assembly](../src/prompt.rs) reads an optional local profile and
-resolves the plugin relative to it. An enabled plugin must match the pinned
-version and supply the requested rules and skills. A missing skill stops
-output. Role limits, rules, ordered skills, local agent guidance and the
-synthetic task precede the role schema. The simulation reports prompt sizes.
-Its scripted verdicts are independent of the text.
+For example, the scheduler asks the implementer to work on issue 1. It
+validates the scripted report and asks the repository to open PR 2.
+The next tick sees that PR in the snapshot. Rust traits let the scheduler
+make these requests without contacting GitHub or launching an AI CLI.
 
-[Role types](../src/schemas.rs) drive schema export and validation.
-The CLI can validate a single report from stdin without loading a profile.
-The scheduler also checks typed reports from [harnesses](../src/harness.rs).
-For example, an approval with a blocker fails even if the JSON parses.
-See [response examples and compatibility](agent-contracts.md).
+After the mock merge, the simulation checks a scripted planner proposal
+against the remaining work. The scheduler only calls the implementer and reviewer during a tick.
+The simulation calls `Policy::tick` and prints a timeline.
+[Recorded ticks](#recorded-ticks) are a separate library option.
+
+### Prompt assembly
+
+The prompt builder combines instructions and a sample task for one role.
+The optional [development profile](../dev.toml) selects the harness label
+and the workflow skills to include. The arrows below follow the inputs
+into the prompt and show how each command uses it.
+
+```mermaid
+flowchart TD
+    Profile[Optional profile] -->|Enable plugin| Plugin[Plugin rules and<br/>ordered skills]
+    Profile -->|Harness label| Build[Prompt builder]
+    Plugin --> Build
+    Role[Role limits and<br/>output schema] --> Build
+    Guidance[Optional AGENTS.md] --> Build
+    Task[Synthetic task] --> Build
+    Build --> Prompt[Complete role prompt]
+    Prompt -->|--print-prompt| Display[Print the prompt]
+    Prompt -->|--simulate| Measure[Report its size in bytes]
+```
+
+An enabled plugin resolves relative to the profile. A version mismatch
+or missing skill stops the command before output. The builder places
+role limits first, followed by plugin rules, skills in profile order,
+local guidance, the task and finally the Rust-derived JSON schema.
+
+**The simulation measures prompts without sending them to agents.**
+Changing a skill can change the byte count while the scripted reviewer
+still requests the same revision.
+
+### Component reference
+
+| Responsibility | Rust implementation |
+| --- | --- |
+| Select a CLI mode and start virtual time for simulation | [main.rs](../src/main.rs) |
+| Load the profile and assemble role prompts | [prompt.rs](../src/prompt.rs) |
+| Supply the in-memory repository, scripted agents and planner proposal | [simulation.rs](../src/simulation.rs) |
+| Select work, run a tick and handle retries | [state.rs](../src/state.rs) |
+| Define how the scheduler reads snapshots and requests changes | [github.rs](../src/github.rs) |
+| Define the implementer and reviewer interfaces and their errors | [harness.rs](../src/harness.rs) |
+| Define typed reports, validate decisions and export JSON schemas | [schemas.rs](../src/schemas.rs) |
+| Record redacted events for library callers | [event.rs](../src/event.rs) |
 
 ## Current scheduling loop
 
